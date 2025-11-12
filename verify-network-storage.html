@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网络存储功能验证</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="assets/css/font-awesome.min.css" rel="stylesheet">
+    <script src="assets/js/network-storage.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f5f5f5;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #eee;
+        }
+        .test-header i {
+            margin-right: 0.5rem;
+            color: #165DFF;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+            margin: 0.25rem;
+        }
+        .btn-primary {
+            background-color: #165DFF;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0e4bcc;
+        }
+        .btn-secondary {
+            background-color: #86909C;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #707a84;
+        }
+        .btn-success {
+            background-color: #00B42A;
+            color: white;
+        }
+        .btn-success:hover {
+            background-color: #009622;
+        }
+        .btn-danger {
+            background-color: #F53F3F;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #d63535;
+        }
+        .status-indicator {
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+        }
+        .status-synced {
+            background-color: #e6f7ee;
+            color: #00B42A;
+        }
+        .status-syncing {
+            background-color: #e6f4ff;
+            color: #165DFF;
+        }
+        .status-error {
+            background-color: #fff1f0;
+            color: #F53F3F;
+        }
+        .status-unsynced {
+            background-color: #f5f5f5;
+            color: #86909C;
+        }
+        .log-box {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            margin-top: 1rem;
+        }
+        .log-entry {
+            margin-bottom: 0.25rem;
+        }
+        .log-time {
+            color: #86909C;
+            font-size: 0.75rem;
+            margin-right: 0.5rem;
+        }
+        .log-success {
+            color: #00B42A;
+        }
+        .log-error {
+            color: #F53F3F;
+        }
+        .log-info {
+            color: #165DFF;
+        }
+        .data-display {
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            padding: 1rem;
+            margin-top: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 class="text-2xl font-bold mb-4 text-center">网络存储功能验证</h1>
+        
+        <!-- 状态显示区域 -->
+        <div class="test-section">
+            <div class="test-header">
+                <i class="fa fa-info-circle"></i>
+                <h2 class="text-lg font-semibold">当前状态</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <div id="sync-status" class="status-indicator status-unsynced">
+                    <span class="dot"></span> 未同步
+                </div>
+                <div id="network-status" class="status-indicator status-unsynced">
+                    <i class="fa fa-wifi"></i> 网络状态未知
+                </div>
+                <div id="last-sync" class="text-sm text-gray-600">
+                    上次同步: 从未
+                </div>
+            </div>
+        </div>
+        
+        <!-- 测试操作区域 -->
+        <div class="test-section">
+            <div class="test-header">
+                <i class="fa fa-cogs"></i>
+                <h2 class="text-lg font-semibold">测试操作</h2>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="init-btn" class="btn btn-primary">
+                    <i class="fa fa-play"></i> 初始化网络存储
+                </button>
+                <button id="save-btn" class="btn btn-success">
+                    <i class="fa fa-save"></i> 保存测试数据
+                </button>
+                <button id="sync-btn" class="btn btn-secondary">
+                    <i class="fa fa-sync"></i> 执行同步
+                </button>
+                <button id="load-btn" class="btn btn-info">
+                    <i class="fa fa-download"></i> 加载数据
+                </button>
+                <button id="clear-btn" class="btn btn-danger">
+                    <i class="fa fa-trash"></i> 清除本地数据
+                </button>
+            </div>
+        </div>
+        
+        <!-- 测试数据区域 -->
+        <div class="test-section">
+            <div class="test-header">
+                <i class="fa fa-database"></i>
+                <h2 class="text-lg font-semibold">测试数据</h2>
+            </div>
+            <div>
+                <label class="block mb-1 font-medium">测试组数据:</label>
+                <div id="groups-data" class="data-display">暂无数据</div>
+            </div>
+            <div class="mt-3">
+                <label class="block mb-1 font-medium">测试公司数据:</label>
+                <div id="companies-data" class="data-display">暂无数据</div>
+            </div>
+            <div class="mt-3">
+                <label class="block mb-1 font-medium">测试历史数据:</label>
+                <div id="history-data" class="data-display">暂无数据</div>
+            </div>
+        </div>
+        
+        <!-- 日志区域 -->
+        <div class="test-section">
+            <div class="test-header">
+                <i class="fa fa-history"></i>
+                <h2 class="text-lg font-semibold">操作日志</h2>
+            </div>
+            <div id="log-box" class="log-box">
+                <div class="log-entry"><span class="log-time">[初始化]</span> 验证页面已加载</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 日志函数
+        function log(message, type = 'info') {
+            const logBox = document.getElementById('log-box');
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString();
+            const typeClass = 'log-' + type;
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `<span class="log-time">[${timeStr}]</span><span class="${typeClass}">${message}</span>`;
+            
+            logBox.appendChild(logEntry);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+        
+        // 更新同步状态
+        function updateSyncStatus(status) {
+            const statusEl = document.getElementById('sync-status');
+            statusEl.className = 'status-indicator';
+            
+            switch(status) {
+                case 'synced':
+                case 'saved':
+                    statusEl.className += ' status-synced';
+                    statusEl.innerHTML = '<span class="dot"></span> 数据已同步';
+                    break;
+                case 'syncing':
+                case 'saving':
+                    statusEl.className += ' status-syncing';
+                    statusEl.innerHTML = '<span class="dot"></span> 正在同步...';
+                    break;
+                case 'error':
+                    statusEl.className += ' status-error';
+                    statusEl.innerHTML = '<span class="dot"></span> 同步失败';
+                    break;
+                default:
+                    statusEl.className += ' status-unsynced';
+                    statusEl.innerHTML = '<span class="dot"></span> 未同步';
+            }
+        }
+        
+        // 更新网络状态
+        function updateNetworkStatus() {
+            const statusEl = document.getElementById('network-status');
+            
+            if (navigator.onLine) {
+                statusEl.className = 'status-indicator status-synced';
+                statusEl.innerHTML = '<i class="fa fa-wifi"></i> 网络已连接';
+            } else {
+                statusEl.className = 'status-indicator status-error';
+                statusEl.innerHTML = '<i class="fa fa-wifi-slash"></i> 网络已断开';
+            }
+        }
+        
+        // 更新最后同步时间
+        function updateLastSyncTime() {
+            const lastSyncEl = document.getElementById('last-sync');
+            const now = new Date();
+            lastSyncEl.textContent = '上次同步: ' + now.toLocaleString();
+        }
+        
+        // 显示测试数据
+        function displayTestData() {
+            try {
+                const groupsData = localStorage.getItem('groups') || '{}';
+                const companiesData = localStorage.getItem('companies') || '{}';
+                const historyData = localStorage.getItem('drawHistory') || '{}';
+                
+                document.getElementById('groups-data').textContent = JSON.stringify(JSON.parse(groupsData), null, 2);
+                document.getElementById('companies-data').textContent = JSON.stringify(JSON.parse(companiesData), null, 2);
+                document.getElementById('history-data').textContent = JSON.stringify(JSON.parse(historyData), null, 2);
+            } catch (e) {
+                log('显示测试数据失败: ' + e.message, 'error');
+            }
+        }
+        
+        // 初始化网络存储
+        document.getElementById('init-btn').addEventListener('click', function() {
+            log('初始化网络存储服务...', 'info');
+            
+            try {
+                if (window.networkStorage && typeof window.networkStorage.init === 'function') {
+                    window.networkStorage.init();
+                    log('网络存储服务初始化成功', 'success');
+                    
+                    // 监听状态变化
+                    window.addEventListener('network-storage:status-changed', function(event) {
+                        const status = event.detail;
+                        updateSyncStatus(status);
+                        
+                        if (status === 'saved' || status === 'synced') {
+                            updateLastSyncTime();
+                            displayTestData();
+                        }
+                    });
+                    
+                    // 监听数据更新
+                    window.addEventListener('network-storage:data-updated', function() {
+                        log('数据已更新', 'success');
+                        displayTestData();
+                    });
+                    
+                } else {
+                    log('networkStorage 未定义或缺少 init 方法', 'error');
+                }
+            } catch (e) {
+                log('初始化失败: ' + e.message, 'error');
+            }
+        });
+        
+        // 保存测试数据
+        document.getElementById('save-btn').addEventListener('click', function() {
+            log('保存测试数据...', 'info');
+            
+            try {
+                // 创建测试数据
+                const testGroups = [
+                    { id: 'test-group-1', name: '测试组1', members: ['张三', '李四', '王五'], weight: 100 },
+                    { id: 'test-group-2', name: '测试组2', members: ['赵六', '钱七'], weight: 80 }
+                ];
+                
+                const testCompanies = [
+                    { id: 'test-company-1', name: '测试公司1', probability: 50 },
+                    { id: 'test-company-2', name: '测试公司2', probability: 30 },
+                    { id: 'test-company-3', name: '测试公司3', probability: 20 }
+                ];
+                
+                const testHistory = [
+                    { id: 'history-1', timestamp: new Date().toISOString(), groupId: 'test-group-1', selectedMembers: ['张三'] }
+                ];
+                
+                // 保存到本地存储
+                localStorage.setItem('groups', JSON.stringify(testGroups));
+                localStorage.setItem('companies', JSON.stringify(testCompanies));
+                localStorage.setItem('drawHistory', JSON.stringify(testHistory));
+                
+                log('测试数据已保存到本地存储', 'success');
+                displayTestData();
+                
+                // 触发网络保存
+                if (window.networkStorage && typeof window.networkStorage.triggerSave === 'function') {
+                    updateSyncStatus('saving');
+                    log('开始保存到网络...', 'info');
+                    
+                    window.networkStorage.triggerSave()
+                        .then(function() {
+                            log('网络保存成功', 'success');
+                            updateSyncStatus('saved');
+                            updateLastSyncTime();
+                        })
+                        .catch(function(error) {
+                            log('网络保存失败: ' + (error.message || '未知错误'), 'error');
+                            updateSyncStatus('error');
+                        });
+                } else {
+                    log('triggerSave 方法不可用', 'warning');
+                }
+                
+            } catch (e) {
+                log('保存数据失败: ' + e.message, 'error');
+            }
+        });
+        
+        // 执行同步
+        document.getElementById('sync-btn').addEventListener('click', function() {
+            log('执行数据同步...', 'info');
+            updateSyncStatus('syncing');
+            
+            try {
+                if (window.networkStorage && typeof window.networkStorage.sync === 'function') {
+                    window.networkStorage.sync()
+                        .then(function() {
+                            log('同步成功', 'success');
+                            updateSyncStatus('synced');
+                            updateLastSyncTime();
+                            displayTestData();
+                        })
+                        .catch(function(error) {
+                            log('同步失败: ' + (error.message || '未知错误'), 'error');
+                            updateSyncStatus('error');
+                        });
+                } else if (window.networkStorage && typeof window.networkStorage.triggerSave === 'function') {
+                    window.networkStorage.triggerSave()
+                        .then(function() {
+                            log('保存同步成功', 'success');
+                            updateSyncStatus('synced');
+                            updateLastSyncTime();
+                        })
+                        .catch(function(error) {
+                            log('保存同步失败: ' + (error.message || '未知错误'), 'error');
+                            updateSyncStatus('error');
+                        });
+                } else {
+                    log('同步方法不可用', 'error');
+                    updateSyncStatus('error');
+                }
+            } catch (e) {
+                log('同步执行失败: ' + e.message, 'error');
+                updateSyncStatus('error');
+            }
+        });
+        
+        // 加载数据
+        document.getElementById('load-btn').addEventListener('click', function() {
+            log('加载数据...', 'info');
+            
+            try {
+                if (window.networkStorage && typeof window.networkStorage.loadFromServer === 'function') {
+                    window.networkStorage.loadFromServer()
+                        .then(function() {
+                            log('数据加载成功', 'success');
+                            displayTestData();
+                        })
+                        .catch(function(error) {
+                            log('数据加载失败: ' + (error.message || '未知错误'), 'error');
+                        });
+                } else {
+                    log('loadFromServer 方法不可用，显示本地数据', 'info');
+                    displayTestData();
+                }
+            } catch (e) {
+                log('加载执行失败: ' + e.message, 'error');
+            }
+        });
+        
+        // 清除本地数据
+        document.getElementById('clear-btn').addEventListener('click', function() {
+            if (confirm('确定要清除所有本地测试数据吗？')) {
+                log('清除本地测试数据...', 'info');
+                
+                try {
+                    localStorage.removeItem('groups');
+                    localStorage.removeItem('companies');
+                    localStorage.removeItem('drawHistory');
+                    
+                    log('本地数据已清除', 'success');
+                    displayTestData();
+                    updateSyncStatus('unsynced');
+                } catch (e) {
+                    log('清除数据失败: ' + e.message, 'error');
+                }
+            }
+        });
+        
+        // 监听网络状态变化
+        window.addEventListener('online', function() {
+            updateNetworkStatus();
+            log('网络已连接', 'success');
+        });
+        
+        window.addEventListener('offline', function() {
+            updateNetworkStatus();
+            log('网络已断开', 'warning');
+        });
+        
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', function() {
+            updateNetworkStatus();
+            log('页面已就绪，开始测试网络存储功能', 'info');
+        });
+    </script>
+</body>
+</html>

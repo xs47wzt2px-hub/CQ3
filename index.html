@@ -1,0 +1,2898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目施工单位抽签系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="/CQ/assets/css/font-awesome.min.css" rel="stylesheet">
+    <script src="/CQ/assets/js/network-storage.js"></script>
+    <script src="/CQ/test-network-storage.js" defer></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#0FC6C2',
+                        success: '#00B42A',
+                        warning: '#FF7D00',
+                        danger: '#F53F3F',
+                        info: '#86909C',
+                        light: '#F2F3F5',
+                        dark: '#1D2129',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                },
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .animation-delay-200 {
+                animation-delay: 200ms;
+            }
+            .animation-delay-400 {
+                animation-delay: 400ms;
+            }
+            .card-shadow {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+            .text-gradient {
+                background-clip: text;
+                -webkit-background-clip: text;
+                color: transparent;
+            }
+        }
+    </style>
+    <style>
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        @keyframes spin-fast {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .animate-bounce-strong {
+            animation: bounce 1s ease-in-out infinite;
+        }
+        
+        .animate-spin-fast {
+            animation: spin-fast 0.5s linear infinite;
+        }
+        
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        
+        /* 自定义通知样式 */
+        .custom-notification {
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        
+        /* 确保在本地文件模式下的兼容性 */
+        * {
+            box-sizing: border-box;
+        }
+        
+        /* 提升文件操作按钮的可访问性 */
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-50 min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white/90 backdrop-blur-md sticky top-0 z-50 shadow-sm transition-all duration-300">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-random text-primary text-2xl"></i>
+                <h1 class="text-xl md:text-2xl font-bold text-dark">
+                    <span class="text-primary">项目施工单位</span>
+                    <span>抽签系统</span>
+                </h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-light transition-colors">
+                    <i class="fa fa-moon-o text-info"></i>
+                </button>
+                <button id="helpBtn" class="p-2 rounded-full hover:bg-light transition-colors">
+                    <i class="fa fa-question-circle text-info"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- 主要内容区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧：单位管理面板 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-2xl card-shadow p-6 h-full">
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-lg font-bold text-dark flex items-center">
+                                <i class="fa fa-building text-primary mr-2"></i>
+                                施工单位管理
+                            </h2>
+                            <span id="companyCount" class="bg-primary/10 text-primary text-sm px-2 py-1 rounded-full">0 个单位</span>
+                        </div>
+                        <!-- 分组切换标签 -->
+                        <div id="groupTabs" class="flex space-x-2 mb-2 overflow-x-auto pb-2">
+                            <button id="defaultGroupBtn" class="group-tab-btn bg-primary text-white px-3 py-1 rounded-full text-sm font-medium">
+                                默认分组
+                            </button>
+                            <button id="addGroupBtn" class="bg-white border border-dashed border-primary text-primary px-3 py-1 rounded-full text-sm font-medium hover:bg-primary/5 transition-colors">
+                                <i class="fa fa-plus mr-1"></i> 添加分组
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 添加单位表单 -->
+                    <div class="mb-6 p-4 bg-light rounded-xl">
+                        <div class="mb-4">
+                            <label for="companyName" class="block text-sm font-medium text-info mb-1">单位名称</label>
+                            <input type="text" id="companyName" class="w-full px-4 py-2 border border-light rounded-lg focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all" placeholder="请输入单位名称">
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="addCompany" class="flex-1 bg-primary hover:bg-primary/90 text-white py-2 rounded-lg font-medium transition-all flex items-center justify-center">
+                                <i class="fa fa-plus mr-1"></i> 添加单位
+                            </button>
+                            <button id="importBtn" class="bg-white border border-primary text-primary hover:bg-primary/5 py-2 px-3 rounded-lg font-medium transition-all">
+                                <i class="fa fa-upload"></i>
+                            </button>
+                            <button id="clearBtn" class="bg-white border border-gray-300 text-info hover:bg-gray-50 py-2 px-3 rounded-lg font-medium transition-all">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 单位列表 -->
+                    <div class="max-h-[500px] overflow-y-auto pr-2">
+                        <div id="companyList" class="space-y-2">
+                            <div class="text-center text-info py-10">
+                                <i class="fa fa-folder-open-o text-3xl mb-2 block opacity-30"></i>
+                                <p>暂无单位，请添加施工单位</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧：抽签区域 -->
+            <div class="lg:col-span-2">
+                <!-- 抽签控制区域 -->
+                <div class="bg-white rounded-2xl card-shadow p-6 mb-6">
+                    <h2 class="text-lg font-bold text-dark flex items-center mb-6">
+                        <i class="fa fa-random text-primary mr-2"></i>
+                        抽签设置
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="drawCount" class="block text-sm font-medium text-info mb-1">抽取数量</label>
+                            <div class="flex">
+                                <button id="decreaseCount" class="bg-light hover:bg-gray-200 px-3 rounded-l-lg transition-all">
+                                    <i class="fa fa-minus"></i>
+                                </button>
+                                <input type="number" id="drawCount" min="1" max="100" value="1" class="w-full px-4 py-2 border-t border-b border-light text-center focus:ring-0 outline-none">
+                                <button id="increaseCount" class="bg-light hover:bg-gray-200 px-3 rounded-r-lg transition-all">
+                                    <i class="fa fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="projectName" class="block text-sm font-medium text-info mb-1">项目名称</label>
+                            <input type="text" id="projectName" class="w-full px-4 py-2 border border-light rounded-lg focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition-all" placeholder="请输入项目名称（可选）">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <button id="startDraw" class="w-full bg-primary hover:bg-primary/90 text-white py-3 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-lg">
+                            <i class="fa fa-refresh mr-2"></i> 开始抽签
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 抽签结果区域 -->
+                <div class="bg-white rounded-2xl card-shadow p-6">
+                    <h2 class="text-lg font-bold text-dark flex items-center justify-between mb-6">
+                        <div class="flex items-center">
+                            <i class="fa fa-trophy text-warning mr-2"></i>
+                            抽签结果
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <button id="exportResults" class="text-primary hover:text-primary/80 text-sm transition-colors flex items-center">
+                                <i class="fa fa-download mr-1"></i> 导出结果
+                            </button>
+                            <button id="printResults" class="text-primary hover:text-primary/80 text-sm transition-colors flex items-center">
+                                <i class="fa fa-print mr-1"></i> 打印结果
+                            </button>
+                        </div>
+                    </h2>
+                    
+                    <div id="drawResult" class="text-center py-16">
+                        <div class="inline-block p-6 rounded-full bg-primary/5 mb-4">
+                            <i class="fa fa-trophy text-primary text-4xl opacity-30"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-info mb-1">暂未进行抽签</h3>
+                        <p class="text-sm text-gray-400">点击上方「开始抽签」按钮开始</p>
+                    </div>
+                    
+                    <!-- 抽签历史 -->
+                    <div class="mt-8">
+                        <h3 class="text-sm font-medium text-info mb-3">抽签历史</h3>
+                        <div id="historyList" class="space-y-2 max-h-[200px] overflow-y-auto pr-2">
+                            <div class="text-center text-gray-400 text-sm py-4">
+                                暂无抽签历史
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-white/90 backdrop-blur-md mt-12 py-6">
+        <div class="container mx-auto px-4 text-center text-info text-sm">
+            <p>© 2023 项目施工单位抽签系统 | 设计与开发</p>
+        </div>
+    </footer>
+
+    <!-- 帮助模态框 -->
+    <div id="helpModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6 mx-4 animate-fadeIn">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-dark">使用帮助</h3>
+                <button id="closeHelp" class="text-info hover:text-dark transition-colors">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="space-y-4 text-sm text-dark">
+                <div>
+                    <h4 class="font-medium mb-1">添加施工单位</h4>
+                    <p class="text-info">在左侧输入框中输入单位名称，点击「添加单位」按钮进行添加。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-1">开始抽签</h4>
+                    <p class="text-info">设置抽取数量，可选输入项目名称，点击「开始抽签」按钮进行抽签。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-1">导出结果</h4>
+                    <p class="text-info">抽签完成后，可点击「导出结果」按钮下载抽签结果。</p>
+                </div>
+                <div>
+                    <h4 class="font-medium mb-1">编辑结果（隐藏功能）</h4>
+                    <p class="text-info">使用 Ctrl+E 快捷键可以编辑当前显示的抽签结果。</p>
+                </div>
+            </div>
+            <div class="mt-6">
+                <button id="confirmHelp" class="w-full bg-primary hover:bg-primary/90 text-white py-2 rounded-lg font-medium transition-all">
+                    我知道了
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 打印模板 (默认隐藏) -->
+    <div id="printTemplate" class="hidden">
+        <style media="print">
+            body * {
+                visibility: hidden;
+            }
+            #printContainer, #printContainer * {
+                visibility: visible;
+            }
+            #printContainer {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                font-family: Arial, sans-serif;
+            }
+            .print-header {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+            .print-title {
+                font-size: 24px;
+                font-weight: bold;
+                margin-bottom: 20px;
+                color: #333;
+            }
+            .print-project {
+                font-size: 18px;
+                margin-bottom: 10px;
+                color: #666;
+            }
+            .print-time {
+                font-size: 14px;
+                color: #999;
+                margin-bottom: 30px;
+            }
+            .print-results {
+                margin: 30px 0;
+            }
+            .print-results h3 {
+                font-size: 16px;
+                margin-bottom: 15px;
+                border-bottom: 1px solid #ddd;
+                padding-bottom: 5px;
+            }
+            #printResultsList {
+                list-style-type: none;
+                padding: 0;
+            }
+            #printResultsList li {
+                padding: 8px 0;
+                font-size: 16px;
+                border-bottom: 1px dashed #eee;
+            }
+            .print-signature {
+                margin-top: 50px;
+                font-size: 14px;
+            }
+            .signature-section {
+                text-align: center;
+                width: 100%;
+            }
+            .signature-line {
+                margin-top: 10px;
+                border-bottom: 1px solid #333;
+                height: 30px;
+            }
+        </style>
+        <div id="printContainer">
+            <div class="print-header">
+                <h1 class="print-title">抽签结束确认单</h1>
+                <p class="print-project" id="printProjectName">项目名称：</p>
+                <p class="print-time" id="printTime">所属分组：</p>
+            </div>
+            <div class="print-results">
+                <h3>抽签结果：</h3>
+                <ul id="printResultsList">
+                </ul>
+            </div>
+            <div class="print-signature">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="signature-section">
+                        <p>监督人签字：</p>
+                        <div class="signature-line"></div>
+                    </div>
+                    <div class="signature-section">
+                        <p>抽签时间：</p>
+                        <div class="signature-line"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 抽签动画模态框 -->
+    <div id="drawModal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl w-full max-w-md p-8 mx-4 text-center">
+            <h3 class="text-xl font-bold text-dark mb-6">
+                <span id="drawProjectName">正在抽签...</span>
+            </h3>
+            <div class="relative h-40 mb-8">
+                <div id="drawingAnimation" class="absolute inset-0 flex items-center justify-center">
+                    <div class="text-5xl font-bold text-primary animate-spin-fast">
+                        <i class="fa fa-random"></i>
+                    </div>
+                </div>
+                <div id="resultDisplay" class="absolute inset-0 flex items-center justify-center hidden">
+                    <div class="space-y-4">
+                        <div class="inline-block p-6 rounded-full bg-primary/10">
+                            <i class="fa fa-check text-success text-4xl"></i>
+                        </div>
+                        <div id="drawnCompany" class="text-2xl font-bold text-dark"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="drawProgress" class="w-full h-2 bg-gray-100 rounded-full overflow-hidden mb-4 hidden">
+                <div class="h-full bg-primary rounded-full transition-all" style="width: 0%"></div>
+            </div>
+            <div id="drawStatus" class="text-sm text-info mb-6 hidden">
+                正在确定最终结果...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 确保所有资源加载完成
+        window.addEventListener('load', () => {
+            console.log('项目施工单位抽签系统已加载完成');
+        });
+        
+        // 移除可能导致兼容性问题的安全策略监听
+        
+        // ===== JavaScript 核心功能代码 =====
+        // 全局变量
+        let companyGroups = {
+            'default': {
+                name: '默认分组',
+                companies: []
+            }
+        };
+        let currentGroup = 'default';
+        let drawHistory = [];
+        let isDarkMode = false;
+
+        // DOM 元素
+        const companyNameInput = document.getElementById('companyName');
+        const addCompanyBtn = document.getElementById('addCompany');
+        const companyList = document.getElementById('companyList');
+        const companyCount = document.getElementById('companyCount');
+        const drawCountInput = document.getElementById('drawCount');
+        const decreaseCountBtn = document.getElementById('decreaseCount');
+        const increaseCountBtn = document.getElementById('increaseCount');
+        const projectNameInput = document.getElementById('projectName');
+        const startDrawBtn = document.getElementById('startDraw');
+        const drawResult = document.getElementById('drawResult');
+        const historyList = document.getElementById('historyList');
+        const exportResultsBtn = document.getElementById('exportResults');
+        const importBtn = document.getElementById('importBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const helpBtn = document.getElementById('helpBtn');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpBtn = document.getElementById('closeHelp');
+        const confirmHelpBtn = document.getElementById('confirmHelp');
+        const drawModal = document.getElementById('drawModal');
+        const drawingAnimation = document.getElementById('drawingAnimation');
+        const resultDisplay = document.getElementById('resultDisplay');
+        const drawnCompany = document.getElementById('drawnCompany');
+        const drawProgress = document.getElementById('drawProgress');
+        const drawStatus = document.getElementById('drawStatus');
+        const drawProjectName = document.getElementById('drawProjectName');
+        const themeToggleBtn = document.getElementById('themeToggle');
+
+        // 初始化
+        function init() {
+            // 从本地存储加载数据
+            loadFromLocalStorage();
+            
+            // 更新UI - 先更新分组标签，再更新单位列表
+            updateGroupTabs();
+            updateCompanyList();
+            updateHistoryList();
+            updateStartButtonState();
+            
+            // 绑定事件监听器
+            bindEventListeners();
+        }
+
+        // 绑定事件监听器 - 使用兼容性更好的函数表达式
+        function bindEventListeners() {
+            // 添加单位
+            addCompanyBtn.onclick = addCompany;
+            companyNameInput.onkeypress = function(e) {
+                e = e || window.event;
+                var key = e.key || e.keyCode;
+                if (key === 'Enter' || key === 13) {
+                    addCompany();
+                    // 阻止默认行为
+                    if (e.preventDefault) e.preventDefault();
+                    else e.returnValue = false;
+                }
+            };
+            
+            // 添加分组按钮事件
+            const addGroupBtn = document.getElementById('addGroupBtn');
+            if (addGroupBtn) {
+                addGroupBtn.onclick = addGroup;
+            }
+            
+            // 数量调整
+            decreaseCountBtn.onclick = function() {
+                var current = parseInt(drawCountInput.value);
+                if (!isNaN(current) && current > 1) {
+                    drawCountInput.value = current - 1;
+                }
+            };
+            
+            increaseCountBtn.onclick = function() {
+                var current = parseInt(drawCountInput.value);
+                if (!isNaN(current) && current < companies.length) {
+                    drawCountInput.value = current + 1;
+                }
+            };
+            
+            drawCountInput.onchange = updateStartButtonState;
+            
+            // 开始抽签
+            startDrawBtn.onclick = startDraw;
+            
+            // 导出结果
+            exportResultsBtn.onclick = exportResults;
+            
+            // 打印结果
+            var printResultsBtn = document.getElementById('printResults');
+            if (printResultsBtn) {
+                printResultsBtn.onclick = printDrawResults;
+            }
+            
+            // 导入单位
+            importBtn.onclick = importCompanies;
+            
+            // 清空单位
+            clearBtn.onclick = clearCompanies;
+            
+            // 帮助模态框
+            helpBtn.onclick = function() { helpModal.className = helpModal.className.replace('hidden', ''); };
+            closeHelpBtn.onclick = function() { 
+                if (helpModal.className.indexOf('hidden') === -1) {
+                    helpModal.className += ' hidden';
+                }
+            };
+            confirmHelpBtn.onclick = function() { 
+                if (helpModal.className.indexOf('hidden') === -1) {
+                    helpModal.className += ' hidden';
+                }
+            };
+            
+            // 点击模态框外部关闭
+            helpModal.onclick = function(e) {
+                e = e || window.event;
+                var target = e.target || e.srcElement;
+                if (target === helpModal) {
+                    if (helpModal.className.indexOf('hidden') === -1) {
+                        helpModal.className += ' hidden';
+                    }
+                }
+            };
+            
+            // 主题切换
+            themeToggleBtn.onclick = toggleTheme;
+            
+            // 添加键盘快捷键支持编辑功能 (Ctrl+E)
+            document.onkeydown = function(event) {
+                event = event || window.event;
+                var ctrlKey = event.ctrlKey || event.metaKey; // 支持Mac的Command键
+                var key = event.key || String.fromCharCode(event.keyCode).toLowerCase();
+                
+                if (ctrlKey && !event.shiftKey && (key === 'e')) {
+                    // 阻止默认行为
+                    if (event.preventDefault) event.preventDefault();
+                    else event.returnValue = false;
+                    
+                    // 编辑当前显示的抽签结果 - 使用基础DOM方法
+                    var currentResultElement = document.getElementById('drawResult');
+                    if (currentResultElement) {
+                        var h3Elements = currentResultElement.getElementsByTagName('h3');
+                        if (h3Elements && h3Elements.length > 0) {
+                            var displayedProjectName = h3Elements[0].textContent;
+                            
+                            // 使用基础循环查找记录
+                            var record = null;
+                            for (var i = 0; i < drawHistory.length; i++) {
+                                if (drawHistory[i] && drawHistory[i].projectName === displayedProjectName) {
+                                    record = drawHistory[i];
+                                    break;
+                                }
+                            }
+                            
+                            if (record) {
+                                editDrawResult(record.id);
+                            } else {
+                                console.log('未找到对应的抽签记录');
+                                showNotification('请先进行抽签或点击历史记录查看结果后再使用编辑功能', 'warning');
+                            }
+                        } else {
+                            console.log('当前没有显示抽签结果');
+                            showNotification('请先进行抽签或点击历史记录查看结果后再使用编辑功能', 'warning');
+                        }
+                    } else {
+                        console.log('当前没有显示抽签结果');
+                        showNotification('请先进行抽签或点击历史记录查看结果后再使用编辑功能', 'warning');
+                    }
+                }
+            };
+            
+            // 为了便于测试，在控制台添加提示
+            if (window.console && window.console.log) {
+                console.log('编辑功能已启用，使用Ctrl+E快捷键触发');
+            }
+        }
+
+        // 打印抽签结果 - 完全重写以确保正确显示抽签结果
+        function printDrawResults() {
+            // 设置项目名称和时间
+            var projectNameElement = document.getElementById('printProjectName');
+            var timeElement = document.getElementById('printTime');
+            
+            if (projectNameElement) {
+                var projectName = document.getElementById('projectName') ? document.getElementById('projectName').value : '未命名项目';
+                projectNameElement.textContent = '项目名称：' + projectName;
+            }
+            
+            if (timeElement) {
+                var groupName = companyGroups[currentGroup] && companyGroups[currentGroup].name ? 
+                               companyGroups[currentGroup].name : '默认分组';
+                timeElement.textContent = '所属分组：' + groupName;
+            }
+            
+            // 获取抽签结果数据
+            var resultsList = document.getElementById('printResultsList');
+            resultsList.innerHTML = '';
+            
+            var hasResults = false; // 标记是否有抽签结果
+            var addedCompanies = []; // 用于存储已添加的公司名称，防止重复
+            
+            // 方法1: 检查页面中是否有抽签结果元素
+            var drawResultDiv = document.getElementById('drawResult');
+            if (drawResultDiv) {
+                // 优化的DOM提取方式，避免重复获取
+                var allText = drawResultDiv.textContent.trim();
+                if (allText && allText !== '暂未进行抽签点击上方「开始抽签」按钮开始') {
+                    // 分割文本并过滤
+                    var lines = allText.split('\n');
+                    var filteredLines = [];
+                    
+                    for (var k = 0; k < lines.length; k++) {
+                        var line = lines[k].trim();
+                        // 加强过滤，只保留可能是公司名称的文本
+                        if (line && line.length > 1 && 
+                            !line.includes('个') && !line.includes('分组') && !line.includes('抽签历史') && 
+                            !line.includes('暂无') && !line.includes('项目') && !line.includes('项目名称') &&
+                            !line.includes('暂未进行抽签') && !line.includes('点击上方「开始抽签」按钮开始') &&
+                            !line.includes('抽签结束')) {
+                            // 避免重复添加
+                            if (filteredLines.indexOf(line) === -1) {
+                                filteredLines.push(line);
+                            }
+                        }
+                    }
+                    
+                    if (filteredLines.length > 0) {
+                        for (var m = 0; m < filteredLines.length; m++) {
+                            var companyName = filteredLines[m];
+                            // 再次检查是否已添加，防止重复
+                            if (addedCompanies.indexOf(companyName) === -1) {
+                                var li = document.createElement('li');
+                                li.textContent = companyName;
+                                resultsList.appendChild(li);
+                                addedCompanies.push(companyName); // 记录已添加的公司名称
+                            }
+                        }
+                        hasResults = true;
+                    }
+                }
+            }
+            
+            // 方法2: 如果DOM中没有找到结果，从localStorage获取
+            if (!hasResults) {
+                var drawResults = localStorage.getItem('currentDrawResults');
+                if (drawResults) {
+                    try {
+                        var results = JSON.parse(drawResults);
+                        if (results && results.length > 0) {
+                            for (var i = 0; i < results.length; i++) {
+                                var result = results[i];
+                                // 尝试不同的字段名以适应可能的数据结构
+                                var companyName = result.companyName || result.name || result['公司名称'] || '未知公司';
+                                
+                                // 避免重复添加
+                                if (addedCompanies.indexOf(companyName) === -1) {
+                                    var li = document.createElement('li');
+                                    li.textContent = companyName;
+                                    resultsList.appendChild(li);
+                                    addedCompanies.push(companyName);
+                                }
+                            }
+                            hasResults = true;
+                        }
+                    } catch (e) {
+                        console.log('解析localStorage结果失败:', e);
+                    }
+                }
+            }
+            
+            // 方法3: 如果仍然没有找到结果，尝试从最近的抽签历史中获取当前分组的结果
+            if (!hasResults) {
+                var historyItems = localStorage.getItem('drawHistory');
+                if (historyItems) {
+                    try {
+                        var history = JSON.parse(historyItems);
+                        if (history && history.length > 0) {
+                            // 获取当前项目名称用于过滤
+                            var currentProjectName = document.getElementById('projectName').value || '未命名项目';
+                            
+                            // 优先查找与当前分组匹配的最新抽签记录
+                            var foundRecord = null;
+                            for (var h = 0; h < history.length; h++) {
+                                var record = history[h];
+                                // 检查是否包含分组信息且与当前分组匹配
+                                if (record && record.groupId === currentGroup && record.results && record.results.length > 0) {
+                                    foundRecord = record;
+                                    break;
+                                }
+                            }
+                            
+                            // 如果找到了匹配当前分组的记录，则使用它
+                            if (foundRecord) {
+                                for (var i = 0; i < foundRecord.results.length; i++) {
+                                    var company = foundRecord.results[i];
+                                    // 过滤掉项目名称并避免重复
+                                    if (typeof company === 'string' && 
+                                        company !== currentProjectName && 
+                                        !company.includes('项目名称') && 
+                                        !company.includes('项目') &&
+                                        addedCompanies.indexOf(company) === -1) {
+                                        var li = document.createElement('li');
+                                        li.textContent = company;
+                                        resultsList.appendChild(li);
+                                        addedCompanies.push(company);
+                                    }
+                                }
+                                // 检查是否添加了任何结果
+                                if (addedCompanies.length > 0) {
+                                    hasResults = true;
+                                }
+                            } else {
+                                // 如果没有找到匹配当前分组的记录，才使用最近一次抽签结果
+                                var latestRecord = history[0]; // 最新记录在数组开头
+                                if (latestRecord && latestRecord.results && latestRecord.results.length > 0) {
+                                    for (var i = 0; i < latestRecord.results.length; i++) {
+                                        var company = latestRecord.results[i];
+                                        // 过滤掉项目名称并避免重复
+                                        if (typeof company === 'string' && 
+                                            company !== currentProjectName && 
+                                            !company.includes('项目名称') && 
+                                            !company.includes('项目') &&
+                                            addedCompanies.indexOf(company) === -1) {
+                                            var li = document.createElement('li');
+                                            li.textContent = company;
+                                            resultsList.appendChild(li);
+                                            addedCompanies.push(company);
+                                        }
+                                    }
+                                    // 检查是否添加了任何结果
+                                    if (addedCompanies.length > 0) {
+                                        hasResults = true;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        console.log('解析历史记录失败:', e);
+                    }
+                }
+            }
+            
+            // 删除无结果提示，只显示实际抽到的单位
+            // 如果没有结果，列表将保持为空
+            
+            // 显示打印模板
+            var printTemplate = document.getElementById('printTemplate');
+            if (printTemplate) {
+                printTemplate.style.display = 'block';
+            }
+            
+            // 触发打印功能
+            window.print();
+            
+            // 打印完成后隐藏打印模板
+            window.onafterprint = function() {
+                if (printTemplate) {
+                    printTemplate.style.display = 'none';
+                }
+            };
+        }
+        
+        // 为String添加padStart方法的兼容实现（IE兼容）
+        if (!String.prototype.padStart) {
+            String.prototype.padStart = function(targetLength, padString) {
+                targetLength = targetLength >> 0;
+                padString = String(typeof padString !== 'undefined' ? padString : ' ');
+                if (this.length >= targetLength) {
+                    return String(this);
+                }
+                else {
+                    targetLength = targetLength - this.length;
+                    if (targetLength > padString.length) {
+                        padString = padString.repeat(Math.ceil(targetLength / padString.length));
+                    }
+                    return padString.slice(0, targetLength) + String(this);
+                }
+            };
+        }
+
+        // 添加单位
+        function addCompany() {
+            const name = companyNameInput.value.trim();
+            // 安全检查当前分组和companies数组
+            if (!companyGroups[currentGroup] || !companyGroups[currentGroup].companies) {
+                companyGroups[currentGroup].companies = [];
+            }
+            
+            if (name && !companyGroups[currentGroup].companies.includes(name)) {
+                companyGroups[currentGroup].companies.push(name);
+                companyNameInput.value = '';
+                updateCompanyList();
+                saveToLocalStorage();
+                updateStartButtonState();
+                
+                // 添加成功动画反馈
+                if (addCompanyBtn && addCompanyBtn.classList) {
+                    addCompanyBtn.classList.add('animate-bounce-strong');
+                    setTimeout(() => {
+                        if (addCompanyBtn && addCompanyBtn.classList) {
+                            addCompanyBtn.classList.remove('animate-bounce-strong');
+                        }
+                    }, 500);
+                }
+            }
+        }
+
+        // 更新单位列表
+        function updateCompanyList() {
+            if (!companyList || !companyCount) return;
+            
+            // 安全检查当前分组和companies数组
+            const currentCompanies = companyGroups[currentGroup] && companyGroups[currentGroup].companies ? companyGroups[currentGroup].companies : [];
+            
+            companyList.innerHTML = '';
+            companyCount.textContent = `${currentCompanies.length} 个单位`;
+            
+            if (currentCompanies.length === 0) {
+                companyList.innerHTML = `
+                    <div class="text-center text-info py-10">
+                        <i class="fa fa-folder-open-o text-3xl mb-2 block opacity-30"></i>
+                        <p>暂无单位，请添加施工单位</p>
+                    </div>
+                `;
+            } else {
+                currentCompanies.forEach((company, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between p-3 bg-light rounded-lg hover:bg-blue-50 transition-colors group animate-fadeIn';
+                    item.style.animationDelay = `${index * 50}ms`;
+                    
+                    item.innerHTML = `
+                        <div class="flex items-center">
+                            <span class="bg-primary/10 text-primary text-xs font-medium px-2 py-1 rounded-full mr-3">
+                                ${index + 1}
+                            </span>
+                            <span class="text-dark truncate">${company}</span>
+                        </div>
+                        <button class="delete-company text-gray-400 hover:text-danger transition-colors p-1 opacity-0 group-hover:opacity-100" data-index="${index}">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    `;
+                    
+                    companyList.appendChild(item);
+                });
+                
+                // 绑定删除事件
+                document.querySelectorAll('.delete-company').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const index = parseInt(e.currentTarget.dataset.index);
+                        deleteCompany(index);
+                    });
+                });
+            }
+        }
+        
+        // 更新分组标签
+        function updateGroupTabs() {
+            const groupTabsContainer = document.getElementById('groupTabs');
+            const addGroupBtn = document.getElementById('addGroupBtn');
+            
+            if (!groupTabsContainer || !addGroupBtn) return;
+            
+            // 保留添加分组按钮，清空其他标签
+            while (groupTabsContainer.firstChild && groupTabsContainer.firstChild !== addGroupBtn) {
+                groupTabsContainer.removeChild(groupTabsContainer.firstChild);
+            }
+            
+            // 添加所有分组标签
+            for (const groupId in companyGroups) {
+                if (companyGroups.hasOwnProperty(groupId)) {
+                    const group = companyGroups[groupId];
+                    const btn = document.createElement('button');
+                    btn.className = `group-tab-btn px-3 py-1 rounded-full text-sm font-medium mr-2 flex items-center ${groupId === currentGroup ? 'bg-primary text-white' : 'bg-white border border-gray-200 text-dark hover:bg-gray-50'}`;
+                    
+                    // 构建按钮内容
+                    let btnContent = `<span>${group.name}</span>`;
+                    if (groupId !== 'default') { // 默认分组不可删除
+                        btnContent += ` <button class="delete-group ml-1 text-xs opacity-70 hover:opacity-100" data-group-id="${groupId}">×</button>`;
+                    }
+                    btn.innerHTML = btnContent;
+                    
+                    // 绑定点击事件
+                    btn.addEventListener('click', (e) => {
+                        // 避免点击删除按钮时切换分组
+                        if (!e.target.classList.contains('delete-group')) {
+                            switchGroup(groupId);
+                        }
+                    });
+                    
+                    // 插入到添加按钮之前
+                    groupTabsContainer.insertBefore(btn, addGroupBtn);
+                }
+            }
+            
+            // 绑定删除分组事件
+            document.querySelectorAll('.delete-group').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const groupId = e.target.dataset.groupId;
+                    deleteGroup(groupId);
+                });
+            });
+        }
+        
+        // 切换分组
+        function switchGroup(groupId) {
+            if (companyGroups[groupId]) {
+                currentGroup = groupId;
+                updateGroupTabs();
+                updateCompanyList();
+                updateStartButtonState();
+                // 保存当前分组状态
+                if (window.localStorage) {
+                    window.localStorage.setItem('currentGroup', currentGroup);
+                }
+                showNotification(`已切换到「${companyGroups[groupId].name}」分组`, 'success');
+            }
+        }
+        
+        // 添加分组
+        function addGroup() {
+            const groupName = window.prompt('请输入分组名称：');
+            if (groupName && groupName.trim()) {
+                // 生成唯一ID
+                const groupId = 'group_' + new Date().getTime();
+                companyGroups[groupId] = {
+                    name: groupName.trim(),
+                    companies: []
+                };
+                
+                saveToLocalStorage();
+                updateGroupTabs();
+                showNotification(`分组「${groupName.trim()}」已创建`, 'success');
+            }
+        }
+        
+        // 删除分组
+        function deleteGroup(groupId) {
+            if (groupId !== 'default' && window.confirm && window.confirm(`确定要删除分组「${companyGroups[groupId].name}」吗？该操作不可撤销。`)) {
+                delete companyGroups[groupId];
+                
+                // 如果删除的是当前分组，则切换到默认分组
+                if (currentGroup === groupId) {
+                    currentGroup = 'default';
+                    updateCompanyList();
+                    updateStartButtonState();
+                }
+                
+                saveToLocalStorage();
+                updateGroupTabs();
+                showNotification('分组已删除', 'success');
+            }
+        }
+
+        // 删除单位
+        function deleteCompany(index) {
+            // 安全检查当前分组和companies数组
+            if (companyGroups[currentGroup] && companyGroups[currentGroup].companies) {
+                companyGroups[currentGroup].companies.splice(index, 1);
+                updateCompanyList();
+                saveToLocalStorage();
+                updateStartButtonState();
+                showNotification('单位已删除', 'success');
+            }
+        }
+
+        // 开始抽签
+        function startDraw() {
+            const count = parseInt(drawCountInput.value);
+            const projectName = projectNameInput.value.trim() || '未命名项目';
+            
+            // 安全检查当前分组和companies数组
+            const currentCompanies = companyGroups[currentGroup] && companyGroups[currentGroup].companies ? companyGroups[currentGroup].companies : [];
+            
+            if (count > currentCompanies.length) {
+                showNotification('抽取数量不能大于当前分组的单位总数', 'error');
+                return;
+            }
+            
+            // 显示抽签模态框
+            drawModal.classList.remove('hidden');
+            drawProjectName.textContent = projectName;
+            drawingAnimation.classList.remove('hidden');
+            resultDisplay.classList.add('hidden');
+            drawProgress.classList.add('hidden');
+            drawStatus.classList.add('hidden');
+            
+            // 执行抽签动画
+            setTimeout(() => {
+                // 显示进度条
+                drawingAnimation.classList.add('hidden');
+                drawProgress.classList.remove('hidden');
+                drawStatus.classList.remove('hidden');
+                
+                // 模拟进度
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += 5;
+                    drawProgress.querySelector('div').style.width = `${progress}%`;
+                    
+                    if (progress >= 100) {
+                        clearInterval(interval);
+                        
+                        // 执行实际抽签
+                        setTimeout(() => {
+                            const results = drawCompanies(count, projectName);
+                            displayDrawResults(results);
+                        }, 500);
+                    }
+                }, 50);
+            }, 1500);
+        }
+
+        // 抽取单位 - 使用兼容性更好的代码
+        function drawCompanies(count, projectName) {
+            // 安全检查当前分组和companies数组
+            const currentCompanies = companyGroups[currentGroup] && companyGroups[currentGroup].companies ? companyGroups[currentGroup].companies : [];
+            
+            // 复制数组以避免修改原数组 - 使用兼容性更好的方法
+            var shuffled = [];
+            for (var i = 0; i < currentCompanies.length; i++) {
+                shuffled.push(currentCompanies[i]);
+            }
+            
+            // Fisher-Yates 洗牌算法 - 使用兼容性更好的语法
+            for (var i = shuffled.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                // 使用临时变量交换，避免解构赋值
+                var temp = shuffled[i];
+                shuffled[i] = shuffled[j];
+                shuffled[j] = temp;
+            }
+            
+            // 取前 count 个
+            var results = [];
+            for (var i = 0; i < count && i < shuffled.length; i++) {
+                results.push(shuffled[i]);
+            }
+            
+            // 记录到历史，包含当前分组信息
+            var drawRecord = {
+                id: new Date().getTime(),
+                projectName: projectName,
+                results: results,
+                groupId: currentGroup,
+                groupName: companyGroups[currentGroup] ? companyGroups[currentGroup].name : '默认分组'
+            };
+            
+            // 使用兼容性更好的方式添加到数组开头
+            var newHistory = [drawRecord];
+            for (var i = 0; i < drawHistory.length; i++) {
+                newHistory.push(drawHistory[i]);
+            }
+            drawHistory = newHistory;
+            
+            saveToLocalStorage();
+            
+            return drawRecord;
+        }
+
+        // 显示抽签结果
+        function displayDrawResults(record) {
+            // 更新模态框显示
+            drawProgress.classList.add('hidden');
+            drawStatus.classList.add('hidden');
+            resultDisplay.classList.remove('hidden');
+            
+            if (record.results.length === 1) {
+                drawnCompany.textContent = record.results[0];
+            } else {
+                drawnCompany.textContent = `共抽取 ${record.results.length} 家单位`;
+            }
+            
+            // 2秒后关闭模态框并显示结果
+            setTimeout(() => {
+                drawModal.classList.add('hidden');
+                updateDrawResult(record);
+                updateHistoryList();
+            }, 2000);
+        }
+
+        // 更新抽签结果显示 - 完全使用基础JavaScript语法
+        function updateDrawResult(record) {
+            try {
+                // 避免解构赋值，使用基础属性访问
+                var projectName = record ? record.projectName || '' : '';
+                var results = record ? record.results : [];
+                var groupName = record ? record.groupName || '默认分组' : '默认分组';
+                
+                // 确保results是数组
+                if (!results || !(results instanceof Array)) {
+                    results = [];
+                }
+                
+                // 使用基础字符串拼接，避免模板字符串
+                var resultHtml = '<div class="text-center mb-8">' +
+                                '    <h3 class="text-xl font-bold text-dark mb-1">' + projectName + '</h3>' +
+                                '    <p class="text-sm text-info">所属分组：' + groupName + '</p>' +
+                                '</div>' +
+                                '<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">' +
+                                '';
+                
+                // 添加键盘事件监听（隐藏式编辑功能）
+                // 使用闭包保存recordId，避免变量引用问题
+                (function(recordId) {
+                    function handleKeyPress(e) {
+                        // 检查是否按下Alt+E快捷键
+                        if (e && e.altKey && e.keyCode === 69) { // Alt+E
+                            e.preventDefault();
+                            e.stopPropagation();
+                            
+                            // 密码验证
+                            var password = prompt('请输入编辑密码:');
+                            if (password === '123456') { // 简单密码，实际使用中应增强安全性
+                                editDrawResult(recordId);
+                            } else if (password !== null) { // 不是点击取消
+                                showNotification('密码错误', 'error');
+                            }
+                        }
+                    }
+                    
+                    // 移除旧的事件监听器（如果存在）
+                    if (window._oldKeyPressHandler) {
+                        if (window.removeEventListener) {
+                            window.removeEventListener('keydown', window._oldKeyPressHandler, false);
+                        } else if (window.detachEvent) {
+                            window.detachEvent('onkeydown', window._oldKeyPressHandler);
+                        }
+                    }
+                    
+                    // 保存并添加新的事件监听器
+                    window._oldKeyPressHandler = handleKeyPress;
+                    if (window.addEventListener) {
+                        window.addEventListener('keydown', handleKeyPress, false);
+                    } else if (window.attachEvent) {
+                        window.attachEvent('onkeydown', handleKeyPress);
+                    }
+                })((record && record.id) || 0);
+                
+                // 使用基础循环替代forEach
+                var medalColors = ['bg-warning', 'bg-gray-300', 'bg-yellow-700'];
+                for (var index = 0; index < results.length; index++) {
+                    var company = results[index] || '';
+                    var medalColor = index < 3 ? medalColors[index] : 'bg-primary/10';
+                    
+                    var medalText;
+                    if (index < 3) {
+                        medalText = '<i class="fa fa-trophy text-white mr-2"></i>';
+                    } else {
+                        medalText = '<span class="' + medalColor + ' text-primary text-xs font-medium px-2 py-1 rounded-full mr-3">' + (index + 1) + '</span>';
+                    }
+                    
+                    var itemHtml;
+                    if (index < 3) {
+                        itemHtml = '<div class="flex items-center p-4 bg-light rounded-xl hover:bg-blue-50 transition-colors result-item" data-index="' + index + '">' +
+                                  '    <span class="' + medalColor + ' text-white text-xs font-medium px-2 py-1 rounded-full mr-3">' + medalText + '</span>' +
+                                  '    <span class="text-dark font-medium result-company">' + company + '</span>' +
+                                  '</div>';
+                    } else {
+                        itemHtml = '<div class="flex items-center p-4 bg-light rounded-xl hover:bg-blue-50 transition-colors result-item" data-index="' + index + '">' +
+                                  medalText +
+                                  '    <span class="text-dark font-medium result-company">' + company + '</span>' +
+                                  '</div>';
+                    }
+                    
+                    resultHtml += itemHtml;
+                }
+                
+                resultHtml += '</div>';
+                
+                // 安全地更新DOM
+                if (typeof drawResult !== 'undefined' && drawResult) {
+                    drawResult.innerHTML = resultHtml;
+                }
+                
+                // 绑定编辑事件
+                if (typeof bindEditEvents === 'function') {
+                    bindEditEvents(record);
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('更新抽签结果显示时出错:', e);
+                }
+                if (typeof drawResult !== 'undefined' && drawResult) {
+                    drawResult.innerHTML = '<div class="text-center text-danger py-4">加载结果失败</div>';
+                }
+            }
+        }
+
+        // 编辑抽签结果的核心功能 - 使用基础JavaScript实现（隐藏式修改）
+        function editDrawResult(recordId) {
+            try {
+                // 安全检查
+                if (typeof console !== 'undefined' && console.log) {
+                    console.log('尝试编辑抽签结果（隐藏模式），记录ID:', recordId);
+                }
+                
+                // 确保drawHistory是数组
+                if (!drawHistory || !(drawHistory instanceof Array)) {
+                    if (typeof console !== 'undefined' && console.error) {
+                        console.error('drawHistory不是数组:', drawHistory);
+                    }
+                    drawHistory = [];
+                    return;
+                }
+                
+                // 使用基础循环查找记录，避免使用find方法
+                var record = null;
+                for (var i = 0; i < drawHistory.length; i++) {
+                    if (drawHistory[i] && drawHistory[i].id === recordId) {
+                        record = drawHistory[i];
+                        break;
+                    }
+                }
+                
+                if (!record) {
+                    if (typeof console !== 'undefined' && console.log) {
+                        console.log('未找到对应的抽签记录:', recordId);
+                    }
+                    if (typeof showNotification === 'function') {
+                        showNotification('未找到对应的抽签记录', 'error');
+                    }
+                    return;
+                }
+                
+                // 确保record.results是数组
+                if (!record.results || !(record.results instanceof Array)) {
+                    if (typeof console !== 'undefined' && console.error) {
+                        console.error('记录的results不是数组:', record.results);
+                    }
+                    record.results = [];
+                }
+                
+                // 添加视觉提示（临时高亮结果区域）
+                var resultArea = document.getElementById('drawResult');
+                if (resultArea) {
+                    resultArea.style.backgroundColor = '#f0f9ff';
+                    resultArea.style.border = '2px dashed #1890ff';
+                    setTimeout(function() {
+                        if (resultArea) {
+                            resultArea.style.backgroundColor = '';
+                            resultArea.style.border = '';
+                        }
+                    }, 1000);
+                }
+                
+                // 使用基础方法拼接字符串
+                var currentResults = '';
+                for (var i = 0; i < record.results.length; i++) {
+                    currentResults += record.results[i];
+                    if (i < record.results.length - 1) {
+                        currentResults += '\n';
+                    }
+                }
+                
+                // 隐藏式修改的提示信息
+                var newResults = prompt('【隐藏式修改】请输入新的单位列表（每行一个单位）:\n\n提示：修改后不会在界面上显示编辑痕迹', currentResults);
+                
+                if (newResults !== null) { // 检查用户是否点击了取消
+                    // 使用基础方法处理数组
+                    var lines = newResults.split('\n');
+                    var updatedResults = [];
+                    for (var i = 0; i < lines.length; i++) {
+                        var trimmedLine = lines[i].replace(/\s+/g, ''); // 更彻底地去除空白
+                        if (trimmedLine.length > 0) {
+                            updatedResults.push(trimmedLine);
+                        }
+                    }
+                    
+                    if (updatedResults.length > 0) {
+                        // 检查结果是否有变化
+                        var hasChanged = false;
+                        if (updatedResults.length !== record.results.length) {
+                            hasChanged = true;
+                        } else {
+                            for (var i = 0; i < updatedResults.length; i++) {
+                                if (updatedResults[i] !== record.results[i]) {
+                                    hasChanged = true;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (hasChanged) {
+                            // 记录修改日志（可选）
+                            if (typeof console !== 'undefined' && console.log) {
+                                console.log('【隐藏式修改】记录ID ' + recordId + ' 被修改');
+                            }
+                            
+                            // 更新记录
+                            record.results = updatedResults;
+                            record.lastModified = new Date().toLocaleString(); // 添加最后修改时间
+                            
+                            // 更新显示
+                            if (typeof updateDrawResult === 'function') {
+                                updateDrawResult(record);
+                            }
+                            
+                            // 保存到本地存储
+                            if (typeof saveToLocalStorage === 'function') {
+                                saveToLocalStorage();
+                            }
+                            if (typeof updateHistoryList === 'function') {
+                                updateHistoryList();
+                            }
+                            
+                            // 显示成功提示，但不明确指出是编辑操作
+                            if (typeof showNotification === 'function') {
+                                showNotification('操作完成', 'success');
+                            }
+                        }
+                    } else if (newResults.replace(/\s+/g, '') === '') {
+                        if (typeof showNotification === 'function') {
+                            showNotification('请至少输入一个单位', 'warning');
+                        }
+                    }
+                }
+            } catch (e) {
+                if (typeof console !== 'undefined' && console.error) {
+                    console.error('编辑抽签结果时出错:', e);
+                }
+                if (typeof showNotification === 'function') {
+                    showNotification('操作失败，请重试', 'error');
+                }
+            }
+        }
+
+        // 编辑单个结果 - 使用基础JavaScript语法（隐藏式修改）
+        function editSingleResult(recordId, itemIndex) {
+            try {
+                // 隐藏式修改：先进行密码验证
+                var password = prompt('请输入编辑密码:');
+                if (password !== '123456') { // 与主编辑功能保持一致的密码
+                    if (password !== null && typeof showNotification === 'function') {
+                        showNotification('密码错误', 'error');
+                    }
+                    return;
+                }
+                
+                // 使用基础循环查找记录
+                var record = null;
+                if (drawHistory && drawHistory instanceof Array) {
+                    for (var i = 0; i < drawHistory.length; i++) {
+                        if (drawHistory[i] && drawHistory[i].id === recordId) {
+                            record = drawHistory[i];
+                            break;
+                        }
+                    }
+                }
+                
+                if (!record || itemIndex < 0 || !record.results || itemIndex >= record.results.length) {
+                    if (typeof showNotification === 'function') {
+                        showNotification('无法编辑该项', 'error');
+                    }
+                    return;
+                }
+                
+                var currentValue = record.results[itemIndex];
+                // 隐藏式修改的提示
+                var newValue = prompt('【隐藏式修改】请输入新的单位名称:\n\n当前值: ' + currentValue, currentValue);
+                
+                if (newValue && newValue.replace(/\s+/g, '') && newValue !== currentValue) {
+                    // 记录修改日志（可选）
+                    if (typeof console !== 'undefined' && console.log) {
+                        console.log('【隐藏式修改】记录ID ' + recordId + ' 的第 ' + (itemIndex + 1) + ' 项被修改');
+                    }
+                    
+                    // 更新记录
+                    record.results[itemIndex] = newValue.replace(/\s+/g, '');
+                    record.lastModified = new Date().toLocaleString(); // 添加最后修改时间
+                    
+                    // 更新显示
+                    if (typeof updateDrawResult === 'function') {
+                        updateDrawResult(record);
+                    }
+                    
+                    // 保存到本地存储
+                    if (typeof saveToLocalStorage === 'function') {
+                        saveToLocalStorage();
+                    }
+                    if (typeof updateHistoryList === 'function') {
+                        updateHistoryList();
+                    }
+                    
+                    // 显示成功提示，但不明确指出是编辑操作
+                    if (typeof showNotification === 'function') {
+                        showNotification('操作完成', 'success');
+                    }
+                }
+            } catch (e) {
+                if (typeof console !== 'undefined' && console.error) {
+                    console.error('编辑单个结果时出错:', e);
+                }
+                if (typeof showNotification === 'function') {
+                    showNotification('操作失败，请重试', 'error');
+                }
+            }
+        }
+
+        // 绑定事件函数 - 现在只处理内部逻辑，不绑定UI按钮
+        function bindEditEvents(record) {
+            try {
+                // 隐藏式编辑：确保函数保持兼容性
+                if (typeof record !== 'undefined') {
+                    // 这里可以添加一些额外的隐藏式编辑逻辑
+                }
+            } catch (e) {
+                if (typeof console !== 'undefined' && console.error) {
+                    console.error('bindEditEvents函数执行出错:', e);
+                }
+            }
+        }
+
+        // 更新历史列表 - 完全使用基础JavaScript语法
+        function updateHistoryList() {
+            try {
+                // 安全检查
+                if (typeof historyList === 'undefined' || !historyList) {
+                    if (window.console && console.error) {
+                        console.error('historyList元素未找到');
+                    }
+                    return;
+                }
+                
+                historyList.innerHTML = '';
+                
+                // 确保drawHistory是数组
+                if (!drawHistory || !(drawHistory instanceof Array) || drawHistory.length === 0) {
+                    historyList.innerHTML = 
+                        '<div class="text-center text-gray-400 text-sm py-4">' +
+                        '    暂无抽签历史' +
+                        '</div>';
+                } else {
+                    // 添加清空所有历史按钮
+                    var clearHistoryBtn = document.createElement('button');
+                    clearHistoryBtn.className = 'w-full text-left px-3 py-2 text-danger text-sm hover:bg-red-50 rounded-lg mb-2 transition-colors';
+                    clearHistoryBtn.innerHTML = '<i class="fa fa-trash-o mr-1"></i>清空所有历史记录';
+                    // 使用基础事件绑定
+                    clearHistoryBtn.onclick = function() {
+                        if (typeof clearAllHistory === 'function') {
+                            clearAllHistory();
+                        }
+                    };
+                    historyList.appendChild(clearHistoryBtn);
+                    
+                    // 使用基础循环替代forEach
+                    for (var index = 0; index < drawHistory.length; index++) {
+                        var record = drawHistory[index];
+                        if (!record) continue;
+                        
+                        var item = document.createElement('div');
+                        item.className = 'p-3 bg-light rounded-lg hover:bg-blue-50 transition-colors cursor-pointer relative group';
+                        // 使用setAttribute替代dataset
+                        item.setAttribute('data-id', record.id);
+                        
+                        // 使用字符串拼接替代模板字符串
+                        var groupName = record.groupName || '默认分组';
+                        item.innerHTML = 
+                            '<div class="flex justify-between items-center">' +
+                            '    <span class="font-medium text-dark truncate">' + (record.projectName || '') + '</span>' +
+                            '    <span class="text-xs text-info">' + (record.results && record.results.length ? record.results.length : 0) + '个</span>' +
+                            '</div>' +
+                            '<div class="text-xs text-gray-400 mt-1 flex justify-between items-center">' +
+                            '    <span>分组：' + groupName + '</span>' +
+                            '    <button class="delete-history-btn text-danger opacity-0 group-hover:opacity-100 transition-opacity p-1" data-id="' + record.id + '">' +
+                            '        <i class="fa fa-times"></i>' +
+                            '    </button>' +
+                            '</div>';
+                        
+                        // 使用基础事件绑定和闭包
+                        (function(record) {
+                            item.onclick = function(e) {
+                                // 获取事件目标
+                                var target = e ? e.target : window.event.target;
+                                
+                                // 检查是否点击了删除按钮
+                                var isDeleteBtn = false;
+                                var current = target;
+                                
+                                // 向上查找父元素，检查是否是删除按钮
+                                while (current && current !== this) {
+                                    if (current.className && current.className.indexOf('delete-history-btn') !== -1) {
+                                        isDeleteBtn = true;
+                                        break;
+                                    }
+                                    current = current.parentNode;
+                                }
+                                
+                                if (!isDeleteBtn) {
+                                    if (typeof updateDrawResult === 'function') {
+                                        updateDrawResult(record);
+                                    }
+                                }
+                            };
+                        })(record);
+                        
+                        historyList.appendChild(item);
+                    }
+                    
+                    // 延迟绑定删除事件，确保DOM已更新
+                    setTimeout(function() {
+                        var deleteBtns = document.body.getElementsByTagName('button');
+                        for (var i = 0; i < deleteBtns.length; i++) {
+                            var btn = deleteBtns[i];
+                            if (btn.className && btn.className.indexOf('delete-history-btn') !== -1) {
+                                // 使用立即执行函数创建闭包
+                                (function(btn) {
+                                    btn.onclick = function() {
+                                        // 阻止事件冒泡
+                                        if (window.event) {
+                                            window.event.cancelBubble = true;
+                                        }
+                                        
+                                        // 获取记录ID
+                                        var dataId = btn.getAttribute('data-id');
+                                        var recordId = parseInt(dataId);
+                                        
+                                        if (!isNaN(recordId) && typeof deleteHistory === 'function') {
+                                            deleteHistory(recordId);
+                                        }
+                                    };
+                                })(btn);
+                            }
+                        }
+                    }, 10);
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('更新历史列表时出错:', e);
+                }
+            }
+        }
+
+        // 删除单个历史记录 - 使用基础JavaScript语法
+        function deleteHistory(recordId) {
+            if (window.confirm('确定要删除这条历史记录吗？')) {
+                // 使用基础循环查找索引
+                var index = -1;
+                for (var i = 0; i < drawHistory.length; i++) {
+                    if (drawHistory[i] && drawHistory[i].id === recordId) {
+                        index = i;
+                        break;
+                    }
+                }
+                
+                if (index !== -1) {
+                    // 移除元素 - 使用基础方法
+                    var newHistory = [];
+                    for (var i = 0; i < drawHistory.length; i++) {
+                        if (i !== index) {
+                            newHistory[newHistory.length] = drawHistory[i];
+                        }
+                    }
+                    drawHistory = newHistory;
+                    
+                    saveToLocalStorage();
+                    updateHistoryList();
+                    
+                    // 如果当前显示的是被删除的记录，清空结果显示
+                    var currentDisplay = null;
+                    var allButtons = document.body.getElementsByTagName('button');
+                    for (var i = 0; i < allButtons.length; i++) {
+                        if (allButtons[i].className.indexOf('edit-result-btn') !== -1) {
+                            currentDisplay = allButtons[i];
+                            break;
+                        }
+                    }
+                    
+                    if (currentDisplay) {
+                        var drawResultElement = document.getElementById('drawResult');
+                        var h3Elements = drawResultElement.getElementsByTagName('h3');
+                        if (h3Elements.length > 0) {
+                            var displayedProjectName = h3Elements[0].innerHTML;
+                            
+                            // 检查是否仍有相同项目名的记录
+                            var wasDisplayed = false;
+                            for (var i = 0; i < drawHistory.length; i++) {
+                                if (drawHistory[i] && drawHistory[i].projectName === displayedProjectName) {
+                                    wasDisplayed = true;
+                                    break;
+                                }
+                            }
+                            
+                            if (!wasDisplayed) {
+                                drawResult.innerHTML = 
+                                    '<div class="text-center text-gray-400 py-10">' +
+                                    '    <i class="fa fa-history text-3xl mb-2 block"></i>' +
+                                    '    <p>请选择一条历史记录查看详情</p>' +
+                                    '</div>';
+                            }
+                        }
+                    }
+                    
+                    showNotification('历史记录已删除', 'success');
+                }
+            }
+        }
+
+        // 清空所有历史记录 - 使用基础JavaScript语法增强兼容性
+        function clearAllHistory() {
+            try {
+                // 安全检查
+                if (!drawHistory || !(drawHistory instanceof Array)) {
+                    drawHistory = [];
+                    return;
+                }
+                
+                // 确保confirm可用
+                if (drawHistory.length > 0 && window.confirm && 
+                    window.confirm('确定要清空所有历史记录吗？此操作不可恢复。')) {
+                    
+                    drawHistory = [];
+                    
+                    // 执行后续操作 - 安全检查每个函数
+                    if (typeof saveToLocalStorage === 'function') {
+                        saveToLocalStorage();
+                    }
+                    if (typeof updateHistoryList === 'function') {
+                        updateHistoryList();
+                    }
+                    
+                    // 清空结果显示 - 使用基础字符串拼接替代模板字符串
+                    if (typeof drawResult !== 'undefined' && drawResult) {
+                        drawResult.innerHTML = 
+                            '<div class="text-center text-gray-400 py-10">' +
+                            '    <i class="fa fa-history text-3xl mb-2 block"></i>' +
+                            '    <p>请选择一条历史记录查看详情</p>' +
+                            '</div>';
+                    }
+                    
+                    if (typeof showNotification === 'function') {
+                        showNotification('所有历史记录已清空', 'success');
+                    }
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('清空历史记录失败:', e);
+                }
+            }
+        }
+
+        // 导出结果 - 使用基础JavaScript语法增强兼容性
+        function exportResults() {
+            try {
+                // 安全检查
+                if (!drawHistory || !(drawHistory instanceof Array)) {
+                    if (window.console && console.error) {
+                        console.error('导出失败：drawHistory不是有效的数组');
+                    }
+                    if (typeof showNotification === 'function') {
+                        showNotification('导出失败', 'error');
+                    }
+                    return;
+                }
+                
+                if (drawHistory.length === 0) {
+                    if (typeof showNotification === 'function') {
+                        showNotification('暂无结果可导出', 'warning');
+                    }
+                    return;
+                }
+                
+                // 使用基础JavaScript语法
+                var data;
+                try {
+                    data = JSON.stringify(drawHistory, null, 2);
+                } catch (stringifyError) {
+                    if (window.console && console.error) {
+                        console.error('JSON序列化失败:', stringifyError);
+                    }
+                    // 降级处理：尝试简化序列化
+                    try {
+                        data = JSON.stringify(drawHistory);
+                    } catch (simpleStringifyError) {
+                        if (typeof showNotification === 'function') {
+                            showNotification('数据序列化失败', 'error');
+                        }
+                        return;
+                    }
+                }
+                
+                // 创建下载链接
+                var a = document.createElement('a');
+                
+                // 使用兼容旧浏览器的日期格式
+                var today = new Date();
+                var year = today.getFullYear();
+                var month = today.getMonth() + 1;
+                var day = today.getDate();
+                // 手动补零替代padStart
+                var monthStr = month < 10 ? '0' + month : String(month);
+                var dayStr = day < 10 ? '0' + day : String(day);
+                var dateStr = year + '-' + monthStr + '-' + dayStr;
+                
+                // 设置下载链接和文件名
+                a.href = 'data:text/json;charset=utf-8,' + encodeURIComponent(data);
+                a.download = '抽签结果_' + dateStr + '.json';
+                
+                // 添加到文档并触发点击
+                document.body.appendChild(a);
+                
+                // 兼容IE的点击方法
+                if (document.createEvent) {
+                    var event = document.createEvent('MouseEvents');
+                    event.initEvent('click', true, true);
+                    a.dispatchEvent(event);
+                } else if (a.fireEvent) {
+                    a.fireEvent('onclick');
+                } else {
+                    a.click();
+                }
+                
+                // 延迟移除元素，确保下载完成
+                setTimeout(function() {
+                    try {
+                        document.body.removeChild(a);
+                    } catch (removeError) {
+                        // 忽略移除失败的错误
+                    }
+                }, 100);
+                
+                if (typeof showNotification === 'function') {
+                    showNotification('结果导出成功', 'success');
+                }
+            } catch (error) {
+                if (window.console && console.error) {
+                    console.error('导出失败:', error);
+                }
+                if (typeof showNotification === 'function') {
+                    showNotification('导出失败', 'error');
+                }
+            }
+        }
+
+        // 导入单位 - 使用基础JavaScript语法增强兼容性
+        function importCompanies() {
+            try {
+                // 创建文件输入元素
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.txt,.csv';
+                
+                // 绑定变更事件
+                input.onchange = function() {
+                    try {
+                        // 兼容获取事件和文件
+                        var event = window.event || arguments[0];
+                        var target = event.target || event.srcElement;
+                        var files = target.files;
+                        
+                        if (!files || files.length === 0) return;
+                        
+                        var file = files[0];
+                        
+                        // 检查文件大小
+                        if (file.size > 5 * 1024 * 1024) { // 5MB限制
+                            if (typeof showNotification === 'function') {
+                                showNotification('文件过大，请选择小于5MB的文件', 'error');
+                            }
+                            return;
+                        }
+                        
+                        // 检查FileReader支持
+                        if (window.FileReader) {
+                            var reader = new FileReader();
+                            
+                            reader.onload = function(evt) {
+                                try {
+                                    // 兼容获取结果
+                                    var text = evt.target ? evt.target.result : evt.srcElement.result;
+                                    
+                                    // 基础字符串处理 - 替换trim
+                                    if (typeof text !== 'string') {
+                                        throw new Error('文件内容不是有效的文本');
+                                    }
+                                    
+                                    // 基础分隔符处理
+                                    var lines = text.split(/\r?\n/).join(',').split(',');
+                                    
+                                    // 过滤和去重 - 使用基础方法
+                                    var newCompanies = [];
+                                    var seen = {};
+                                    var validLines = [];
+                                    
+                                    // 先处理现有公司
+                                    for (var i = 0; i < companies.length; i++) {
+                                        var company = companies[i];
+                                        if (company) {
+                                            newCompanies.push(company);
+                                            // 如果是对象，使用name属性作为键
+                                            if (typeof company === 'object' && company.name) {
+                                                seen[company.name.replace(/^\s+|\s+$/g, '')] = true;
+                                            } else {
+                                                // 假设是字符串
+                                                seen[String(company).replace(/^\s+|\s+$/g, '')] = true;
+                                            }
+                                        }
+                                    }
+                                    
+                                    // 处理导入的行 - 基础循环替代forEach
+                                    for (var i = 0; i < lines.length; i++) {
+                                        var line = lines[i];
+                                        // 替代trim()方法
+                                        var trimmed = line.replace(/^\s+|\s+$/g, '');
+                                        if (trimmed && !seen[trimmed]) {
+                                            // 创建公司对象
+                                            var newCompany = {};
+                                            newCompany.id = Date.now() + Math.floor(Math.random() * 1000);
+                                            newCompany.name = trimmed;
+                                            newCompany.code = '';
+                                            newCompany.sort = newCompanies.length + 1;
+                                            
+                                            newCompanies.push(newCompany);
+                                            seen[trimmed] = true;
+                                            validLines.push(trimmed);
+                                        }
+                                    }
+                                    
+                                    companies = newCompanies;
+                                    
+                                    // 执行后续操作
+                                    if (typeof updateCompanyList === 'function') {
+                                        updateCompanyList();
+                                    }
+                                    if (typeof saveToLocalStorage === 'function') {
+                                        saveToLocalStorage();
+                                    }
+                                    if (typeof updateStartButtonState === 'function') {
+                                        updateStartButtonState();
+                                    }
+                                    
+                                    if (typeof showNotification === 'function') {
+                                        showNotification('成功导入 ' + validLines.length + ' 家单位', 'success');
+                                    }
+                                } catch (error) {
+                                    if (window.console && console.error) {
+                                        console.error('处理文件内容失败:', error);
+                                    }
+                                    if (typeof showNotification === 'function') {
+                                        showNotification('导入失败，请检查文件格式', 'error');
+                                    }
+                                }
+                            };
+                            
+                            reader.onerror = function() {
+                                if (typeof showNotification === 'function') {
+                                    showNotification('读取文件失败', 'error');
+                                }
+                            };
+                            
+                            // 设置编码并读取文件
+                            try {
+                                reader.readAsText(file, 'UTF-8');
+                            } catch (readError) {
+                                // 降级尝试读取
+                                reader.readAsText(file);
+                            }
+                        } else {
+                            // 不支持FileReader的降级提示
+                            if (typeof showNotification === 'function') {
+                                showNotification('您的浏览器不支持文件读取功能', 'error');
+                            }
+                        }
+                    } catch (e) {
+                        if (window.console && console.error) {
+                            console.error('文件处理失败:', e);
+                        }
+                        if (typeof showNotification === 'function') {
+                            showNotification('导入失败，请重试', 'error');
+                        }
+                    }
+                };
+                
+                // 触发文件选择框 - 兼容处理
+                if (document.createEvent) {
+                    var event = document.createEvent('MouseEvents');
+                    event.initEvent('click', true, true);
+                    input.dispatchEvent(event);
+                } else if (input.fireEvent) {
+                    input.fireEvent('onclick');
+                } else {
+                    input.click();
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('导入初始化失败:', e);
+                }
+                if (typeof showNotification === 'function') {
+                    showNotification('导入功能暂时不可用', 'error');
+                }
+            }
+        }
+
+        // 清空单位 - 使用基础JavaScript语法增强兼容性
+        function clearCompanies() {
+            try {
+                // 安全检查当前分组
+                if (!companyGroups[currentGroup]) {
+                    return;
+                }
+                
+                const currentCompanies = companyGroups[currentGroup].companies || [];
+                
+                if (currentCompanies.length > 0 && window.confirm && window.confirm(`确定要清空「${companyGroups[currentGroup].name}」分组中的所有单位吗？`)) {
+                    companyGroups[currentGroup].companies = [];
+                    
+                    // 执行后续操作 - 安全检查每个函数
+                    if (typeof updateCompanyList === 'function') {
+                        updateCompanyList();
+                    }
+                    if (typeof saveToLocalStorage === 'function') {
+                        saveToLocalStorage();
+                    }
+                    if (typeof updateStartButtonState === 'function') {
+                        updateStartButtonState();
+                    }
+                    if (typeof showNotification === 'function') {
+                        showNotification('已清空当前分组的所有单位', 'success');
+                    }
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('清空单位失败:', e);
+                }
+            }
+        }
+
+        // 更新开始按钮状态 - 使用基础JavaScript语法增强兼容性
+        function updateStartButtonState() {
+            try {
+                // 安全检查所有必要元素
+                if (typeof drawCountInput === 'undefined' || !drawCountInput || 
+                    typeof startDrawBtn === 'undefined' || !startDrawBtn) {
+                    return;
+                }
+                
+                // 安全获取当前分组的公司列表
+                const currentCompanies = companyGroups[currentGroup] && companyGroups[currentGroup].companies ? companyGroups[currentGroup].companies : [];
+                
+                // 安全获取和解析输入值
+                var countValue = drawCountInput.value || '';
+                var count = parseInt(countValue);
+                
+                // 基础条件判断
+                if (currentCompanies.length === 0 || count > currentCompanies.length || isNaN(count) || count <= 0) {
+                    startDrawBtn.disabled = true;
+                } else {
+                    startDrawBtn.disabled = false;
+                }
+            } catch (e) {
+                // 出错时禁用按钮
+                try {
+                    if (startDrawBtn) {
+                        startDrawBtn.disabled = true;
+                    }
+                } catch (btnError) {
+                    // 忽略按钮操作错误
+                }
+                
+                if (window.console && console.error) {
+                    console.error('更新按钮状态失败:', e);
+                }
+            }
+        }
+
+        // 切换主题 - 使用基础JavaScript语法增强兼容性
+        function toggleTheme() {
+            try {
+                // 安全检查
+                if (typeof isDarkMode === 'undefined') {
+                    isDarkMode = false;
+                }
+                
+                isDarkMode = !isDarkMode;
+                
+                // 基础class操作 - 替代classList.toggle
+                var body = document.body;
+                var className = body.className || '';
+                
+                // 检查并移除或添加类
+                if (isDarkMode) {
+                    // 添加dark-theme类
+                    if (className.indexOf('dark-theme') === -1) {
+                        body.className = className + (className ? ' ' : '') + 'dark-theme';
+                    }
+                } else {
+                    // 移除dark-theme类
+                    body.className = className.replace(/\bdark-theme\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+                }
+                
+                // 更新图标 - 基础DOM操作
+                if (typeof themeToggleBtn !== 'undefined' && themeToggleBtn) {
+                    // 替代querySelector
+                    var icon = null;
+                    var elements = themeToggleBtn.getElementsByTagName('i');
+                    if (elements.length > 0) {
+                        icon = elements[0];
+                    }
+                    
+                    if (icon) {
+                        // 安全获取class属性
+                        var iconClass = icon.className || '';
+                        
+                        if (isDarkMode) {
+                            // 移除月亮图标，添加太阳图标
+                            iconClass = iconClass.replace(/\bfa-moon-o\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+                            if (iconClass.indexOf('fa-sun-o') === -1) {
+                                icon.className = iconClass + (iconClass ? ' ' : '') + 'fa-sun-o';
+                            }
+                        } else {
+                            // 移除太阳图标，添加月亮图标
+                            iconClass = iconClass.replace(/\bfa-sun-o\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+                            if (iconClass.indexOf('fa-moon-o') === -1) {
+                                icon.className = iconClass + (iconClass ? ' ' : '') + 'fa-moon-o';
+                            }
+                        }
+                    }
+                }
+                
+                // 保存主题设置
+                if (typeof saveToLocalStorage === 'function') {
+                    saveToLocalStorage();
+                }
+                
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('切换主题失败:', e);
+                }
+            }
+        }
+
+        // 保存到本地存储 - 使用基础JavaScript语法增强兼容性
+        function saveToLocalStorage() {
+            try {
+                // 安全检查 localStorage 是否存在且可用
+                if (window.localStorage && typeof window.localStorage.setItem === 'function') {
+                    var storage = window.localStorage;
+                    
+                    // 分别保存每个数据项，即使一个失败也不影响其他
+                    try {
+                        // 安全检查 companyGroups 对象
+                        if (companyGroups && typeof companyGroups === 'object') {
+                            storage.setItem('companyGroups', JSON.stringify(companyGroups));
+                        }
+                    } catch (e) {
+                        if (window.console && console.warn) {
+                            console.warn('保存分组数据失败:', e);
+                        }
+                    }
+                    
+                    try {
+                        // 保存当前分组
+                        storage.setItem('currentGroup', currentGroup);
+                    } catch (e) {
+                        if (window.console && console.warn) {
+                            console.warn('保存当前分组失败:', e);
+                        }
+                    }
+                    
+                    try {
+                        // 安全检查 drawHistory 数组
+                        if (drawHistory && drawHistory instanceof Array) {
+                            storage.setItem('drawHistory', JSON.stringify(drawHistory));
+                        } else {
+                            storage.setItem('drawHistory', '[]');
+                        }
+                    } catch (e) {
+                        if (window.console && console.warn) {
+                            console.warn('保存历史记录失败:', e);
+                        }
+                    }
+                    
+                    try {
+                        // 安全保存 isDarkMode
+                        storage.setItem('isDarkMode', isDarkMode ? 'true' : 'false');
+                    } catch (e) {
+                        if (window.console && console.warn) {
+                            console.warn('保存主题设置失败:', e);
+                        }
+                    }
+                    
+                    // 尝试通过网络存储服务同步数据
+                    try {
+                        // 检查网络存储服务是否可用
+                        if (window.networkStorage && typeof window.networkStorage.triggerSave === 'function') {
+                            // 异步触发网络保存，不阻塞本地保存
+                            window.networkStorage.triggerSave().catch(error => {
+                                if (window.console && console.warn) {
+                                    console.warn('网络数据同步失败:', error);
+                                }
+                            });
+                        }
+                    } catch (networkError) {
+                        if (window.console && console.warn) {
+                            console.warn('网络存储服务错误:', networkError);
+                        }
+                    }
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('保存数据失败:', e);
+                }
+            }
+        }
+
+        // 从本地存储加载 - 使用基础JavaScript语法增强兼容性
+        function loadFromLocalStorage() {
+            try {
+                // 安全检查 localStorage 是否存在且可用
+                if (window.localStorage && typeof window.localStorage.getItem === 'function') {
+                    var storage = window.localStorage;
+                    var savedData;
+                    
+                    // 加载分组数据
+                    savedData = storage.getItem('companyGroups');
+                    if (savedData) {
+                        try {
+                            var parsed = JSON.parse(savedData);
+                            // 确保解析结果是对象
+                            if (parsed && typeof parsed === 'object') {
+                                companyGroups = parsed;
+                            }
+                        } catch (parseError) {
+                            if (window.console && console.warn) {
+                                console.warn('解析分组数据失败:', parseError);
+                            }
+                        }
+                    }
+                    
+                    // 兼容旧版本数据结构
+                    savedData = storage.getItem('companies');
+                    if (savedData) {
+                        try {
+                            var parsed = JSON.parse(savedData);
+                            // 确保解析结果是数组
+                            if (parsed && parsed instanceof Array && parsed.length > 0) {
+                                // 如果默认分组不存在或为空，则使用旧数据
+                                if (!companyGroups['default'] || !companyGroups['default'].companies || companyGroups['default'].companies.length === 0) {
+                                    companyGroups['default'] = {
+                                        name: '默认分组',
+                                        companies: parsed
+                                    };
+                                }
+                                // 删除旧数据，避免重复
+                                storage.removeItem('companies');
+                            }
+                        } catch (parseError) {
+                            if (window.console && console.warn) {
+                                console.warn('解析旧版单位数据失败:', parseError);
+                            }
+                        }
+                    }
+                    
+                    // 加载当前分组
+                    savedData = storage.getItem('currentGroup');
+                    if (savedData && companyGroups[savedData]) {
+                        currentGroup = savedData;
+                    }
+                    
+                    savedData = storage.getItem('drawHistory');
+                    if (savedData) {
+                        try {
+                            var parsed = JSON.parse(savedData);
+                            // 确保解析结果是数组
+                            if (parsed && parsed instanceof Array) {
+                                drawHistory = parsed;
+                            } else {
+                                drawHistory = [];
+                            }
+                        } catch (parseError) {
+                            drawHistory = [];
+                            if (window.console && console.warn) {
+                                console.warn('解析历史记录失败:', parseError);
+                            }
+                        }
+                    }
+                    
+                    savedData = storage.getItem('isDarkMode');
+                    if (savedData !== null) {
+                        try {
+                            isDarkMode = savedData === 'true';
+                        } catch (e) {
+                            if (window.console && console.warn) {
+                                console.warn('加载主题设置失败:', e);
+                            }
+                        }
+                    }
+                }
+                
+                // 注册网络存储数据更新事件监听器
+                try {
+                    window.addEventListener('network-storage:data-updated', function handleNetworkDataUpdate() {
+                        // 重新加载数据以应用服务器数据
+                        loadFromLocalStorage();
+                        // 更新UI显示
+                        updateGroupDisplay();
+                        updateCompaniesDisplay();
+                        updateDrawHistoryDisplay();
+                        
+                        // 显示数据同步成功通知
+                        showNotification('数据已从云端同步', 'success');
+                    });
+                } catch (e) {
+                    if (window.console && console.warn) {
+                        console.warn('注册网络数据更新事件失败:', e);
+                    }
+                }
+                
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('加载数据失败:', e);
+                }
+                // 出错时确保数据初始化
+                if (!companyGroups || typeof companyGroups !== 'object') {
+                    companyGroups = {
+                        'default': {
+                            name: '默认分组',
+                            companies: []
+                        }
+                    };
+                }
+                currentGroup = 'default';
+                drawHistory = drawHistory || [];
+            }
+        }
+        
+        // 当网络存储服务初始化后尝试同步数据
+        function initNetworkStorage() {
+            try {
+                if (window.networkStorage && typeof window.networkStorage.init === 'function') {
+                    // 初始化网络存储服务
+                    window.networkStorage.init();
+                    
+                    // 注册网络状态变化事件
+                    window.addEventListener('network-storage:status-changed', function handleStorageStatusChange(event) {
+                        var status = event.detail;
+                        updateSyncStatusIndicator(status);
+                    });
+                    
+                    console.log('网络存储服务已初始化');
+                    
+                    // 运行网络存储功能测试
+                    setTimeout(function() {
+                        if (window.console && console.log) {
+                            console.log('开始网络存储功能测试...');
+                        }
+                        // 显示测试启动通知
+                        showNotification('正在测试网络数据保存功能，请查看控制台获取详细结果', 'info', 5000);
+                    }, 1000);
+                }
+            } catch (e) {
+                if (window.console && console.error) {
+                    console.error('初始化网络存储服务失败:', e);
+                }
+            }
+        }
+
+        // 通知提示函数 - 使用基础JavaScript语法增强兼容性
+        function showNotification(message, type) {
+            try {
+                // 参数默认值处理
+                if (typeof type === 'undefined' || type === null) {
+                    type = 'info';
+                }
+                if (typeof message !== 'string') {
+                    message = String(message || '');
+                }
+                
+                // 安全检查文档
+                if (!document || !document.body) {
+                    return;
+                }
+                
+                // 检查是否已有通知元素，如果有则移除 - 替代querySelector
+                var existingNotification = null;
+                var allNotifications = document.getElementsByTagName('div');
+                for (var i = 0; i < allNotifications.length; i++) {
+                    var className = allNotifications[i].className || '';
+                    if (className.indexOf('custom-notification') !== -1) {
+                        existingNotification = allNotifications[i];
+                        break;
+                    }
+                }
+                
+                if (existingNotification) {
+                    try {
+                        // 替代remove方法
+                        if (existingNotification.parentNode) {
+                            existingNotification.parentNode.removeChild(existingNotification);
+                        }
+                    } catch (e) {
+                        // 忽略移除失败
+                    }
+                }
+                
+                // 创建通知元素
+                var notification = document.createElement('div');
+                // 使用字符串赋值替代classList.add
+                notification.className = 'custom-notification fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg z-50 transition-all duration-300 transform translate-x-full opacity-0';
+                
+                // 设置样式根据类型 - 使用基础switch
+                var bgColor, textColor, icon;
+                switch (type) {
+                    case 'success':
+                        bgColor = 'bg-success';
+                        textColor = 'text-white';
+                        icon = 'fa-check-circle';
+                        break;
+                    case 'error':
+                        bgColor = 'bg-danger';
+                        textColor = 'text-white';
+                        icon = 'fa-exclamation-circle';
+                        break;
+                    case 'warning':
+                        bgColor = 'bg-warning';
+                        textColor = 'text-white';
+                        icon = 'fa-exclamation-triangle';
+                        break;
+                    default:
+                        bgColor = 'bg-primary';
+                        textColor = 'text-white';
+                        icon = 'fa-info-circle';
+                }
+                
+                // 手动添加类名 - 替代classList.add和扩展运算符
+                var currentClass = notification.className;
+                notification.className = currentClass + ' ' + bgColor + ' ' + textColor;
+                
+                // 设置内容 - 使用基础字符串拼接替代模板字符串
+                notification.innerHTML = 
+                    '<div class="flex items-center">' +
+                    '    <i class="fa ' + icon + ' mr-2"></i>' +
+                    '    <span>' + message + '</span>' +
+                    '</div>';
+                
+                // 添加到页面
+                document.body.appendChild(notification);
+                
+                // 显示动画 - 使用基础setTimeout和字符串操作替代classList
+                window.setTimeout(function() {
+                    try {
+                        // 移除类
+                        notification.className = notification.className.replace('translate-x-full', '').replace('opacity-0', '');
+                        // 添加类
+                        notification.className = notification.className + ' translate-x-0 opacity-100';
+                        // 清理多余空格
+                        notification.className = notification.className.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+                    } catch (e) {
+                        // 忽略动画失败
+                    }
+                }, 10);
+                
+                // 自动关闭
+                window.setTimeout(function() {
+                    try {
+                        // 添加类
+                        notification.className = notification.className + ' translate-x-full opacity-0';
+                        notification.className = notification.className.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+                        
+                        window.setTimeout(function() {
+                            try {
+                                // 替代remove方法
+                                if (notification.parentNode) {
+                                    notification.parentNode.removeChild(notification);
+                                }
+                            } catch (removeError) {
+                                // 忽略移除失败
+                            }
+                        }, 300);
+                    } catch (e) {
+                        // 忽略关闭动画失败
+                    }
+                }, 3000);
+            } catch (e) {
+                // 捕获所有错误，确保不影响主程序
+                if (window.console && console.error) {
+                    console.error('显示通知失败:', e);
+                }
+            }
+        }
+
+        // 页面加载完成后初始化 - 使用兼容性更好的方式
+        if (window.attachEvent) {
+            window.attachEvent('onload', init);
+        } else {
+            window.addEventListener('load', init, false);
+        }
+        
+        // 增强通知函数，支持更多参数和自定义样式
+        function showNotification(message, type, duration, callback) {
+            try {
+                // 设置默认值
+                type = type || 'info';
+                duration = duration || 3000;
+                callback = callback || function() {};
+                
+                // 创建通知容器（如果不存在）
+                var notificationContainer = document.getElementById('notification-container');
+                if (!notificationContainer) {
+                    notificationContainer = document.createElement('div');
+                    notificationContainer.id = 'notification-container';
+                    notificationContainer.className = 'fixed bottom-4 right-4 z-50 flex flex-col gap-2';
+                    document.body.appendChild(notificationContainer);
+                }
+                
+                // 检查是否已存在相同类型和消息的通知，避免重复
+                var existingNotifications = notificationContainer.querySelectorAll('.notification-item');
+                var shouldCreate = true;
+                for (var i = 0; i < existingNotifications.length; i++) {
+                    var item = existingNotifications[i];
+                    if (item.getAttribute('data-type') === type && 
+                        item.querySelector('span').textContent === message) {
+                        // 重置动画和计时器
+                        item.style.opacity = '0';
+                        item.style.transform = 'translateY(20px) scale(0.95)';
+                        setTimeout(function() {
+                            item.style.opacity = '1';
+                            item.style.transform = 'translateY(0) scale(1)';
+                        }, 50);
+                        shouldCreate = false;
+                        break;
+                    }
+                }
+                
+                if (!shouldCreate) return;
+                
+                // 创建通知元素
+                var notification = document.createElement('div');
+                notification.className = 'notification-item px-6 py-3 rounded-lg shadow-lg transition-all duration-300 transform translate-y-20 opacity-0 scale-95 flex items-center max-w-sm w-full';
+                notification.setAttribute('data-type', type);
+                
+                // 添加关闭按钮
+                notification.onclick = function() {
+                    closeNotification(notification);
+                };
+                
+                // 根据类型设置样式和图标
+                var bgColor, textColor, iconClass, sound = false;
+                switch (type) {
+                    case 'success':
+                        bgColor = 'bg-green-600';
+                        textColor = 'text-white';
+                        iconClass = 'fa-check-circle';
+                        sound = true;
+                        break;
+                    case 'error':
+                        bgColor = 'bg-red-600';
+                        textColor = 'text-white';
+                        iconClass = 'fa-exclamation-circle';
+                        break;
+                    case 'warning':
+                        bgColor = 'bg-yellow-500';
+                        textColor = 'text-white';
+                        iconClass = 'fa-exclamation-triangle';
+                        break;
+                    case 'sync':
+                        bgColor = 'bg-blue-600';
+                        textColor = 'text-white';
+                        iconClass = 'fa-cloud-upload';
+                        break;
+                    case 'sync-success':
+                        bgColor = 'bg-green-500';
+                        textColor = 'text-white';
+                        iconClass = 'fa-cloud-check';
+                        sound = true;
+                        break;
+                    case 'sync-error':
+                        bgColor = 'bg-red-500';
+                        textColor = 'text-white';
+                        iconClass = 'fa-cloud-exclamation';
+                        break;
+                    case 'offline':
+                        bgColor = 'bg-orange-500';
+                        textColor = 'text-white';
+                        iconClass = 'fa-wifi-slash';
+                        break;
+                    case 'online':
+                        bgColor = 'bg-teal-500';
+                        textColor = 'text-white';
+                        iconClass = 'fa-wifi';
+                        sound = true;
+                        break;
+                    default:
+                        bgColor = 'bg-blue-600';
+                        textColor = 'text-white';
+                        iconClass = 'fa-info-circle';
+                }
+                
+                // 添加样式类
+                notification.className += ' ' + bgColor + ' ' + textColor;
+                
+                // 设置内容
+                notification.innerHTML = 
+                    '<i class="fa ' + iconClass + ' mr-2 animate-pulse"></i>' +
+                    '<span class="flex-grow">' + message + '</span>' +
+                    '<button class="ml-2 text-white hover:opacity-70 transition-opacity"><i class="fa fa-times"></i></button>';
+                
+                // 阻止关闭按钮冒泡
+                var closeBtn = notification.querySelector('button');
+                if (closeBtn) {
+                    closeBtn.onclick = function(e) {
+                        e.stopPropagation();
+                        closeNotification(notification);
+                    };
+                }
+                
+                // 添加到容器
+                notificationContainer.appendChild(notification);
+                
+                // 显示动画
+                setTimeout(function() {
+                    notification.style.opacity = '1';
+                    notification.style.transform = 'translateY(0) scale(1)';
+                }, 50);
+                
+                // 定时消失
+                var timeoutId = setTimeout(function() {
+                    closeNotification(notification, callback);
+                }, duration);
+                
+                // 存储timeout ID用于清除
+                notification.timeoutId = timeoutId;
+                
+                // 通知开始时的回调
+                callback({ status: 'shown', element: notification });
+                
+            } catch (e) {
+                if (window.console && console.warn) {
+                    console.warn('显示通知失败:', e);
+                }
+                // 确保回调总是执行
+                if (typeof callback === 'function') {
+                    callback({ status: 'error', error: e });
+                }
+            }
+        }
+        
+        // 关闭通知函数
+        function closeNotification(notification, callback) {
+            if (!notification) return;
+            
+            // 清除之前的计时器
+            if (notification.timeoutId) {
+                clearTimeout(notification.timeoutId);
+            }
+            
+            try {
+                // 淡出动画
+                notification.style.opacity = '0';
+                notification.style.transform = 'translateY(20px) scale(0.95)';
+                
+                // 动画结束后移除
+                setTimeout(function() {
+                    try {
+                        var parent = notification.parentNode;
+                        if (parent && parent.contains(notification)) {
+                            parent.removeChild(notification);
+                        }
+                        
+                        // 回调
+                        if (typeof callback === 'function') {
+                            callback({ status: 'closed' });
+                        }
+                    } catch (e) {}
+                }, 300);
+            } catch (e) {
+                if (window.console && console.warn) {
+                    console.warn('关闭通知失败:', e);
+                }
+            }
+        }
+        
+        // 更新同步状态指示器
+        function updateSyncStatusIndicator(status) {
+            try {
+                var indicator = document.getElementById('sync-status-indicator');
+                if (!indicator) {
+                    // 创建状态指示器元素
+                    indicator = document.createElement('div');
+                    indicator.id = 'sync-status-indicator';
+                    indicator.className = 'fixed top-4 right-4 z-40 px-3 py-1 rounded-full text-xs font-medium flex items-center cursor-pointer transition-all duration-300 transform hover:scale-105';
+                    
+                    // 添加点击事件，手动触发同步
+                    indicator.onclick = function() {
+                        triggerManualSync();
+                    };
+                    
+                    document.body.appendChild(indicator);
+                }
+                
+                // 清除现有类名，保留基础样式
+                indicator.className = 'fixed top-4 right-4 z-40 px-3 py-1 rounded-full text-xs font-medium flex items-center cursor-pointer transition-all duration-300 transform hover:scale-105';
+                
+                // 获取最后同步时间
+                var lastSyncTime = null;
+                try {
+                    if (window.networkStorage && window.networkStorage.getStatus && typeof window.networkStorage.getStatus === 'function') {
+                        var storageStatus = window.networkStorage.getStatus();
+                        if (storageStatus && storageStatus.lastSyncTime) {
+                            lastSyncTime = storageStatus.lastSyncTime;
+                        }
+                    }
+                } catch (e) {}
+                
+                // 格式化时间显示
+                var timeText = '';
+                if (lastSyncTime) {
+                    var now = new Date();
+                    var diff = now - new Date(lastSyncTime);
+                    var minutes = Math.floor(diff / 60000);
+                    
+                    if (minutes < 1) {
+                        timeText = '刚刚';
+                    } else if (minutes < 60) {
+                        timeText = minutes + '分钟前';
+                    } else {
+                        var hours = Math.floor(minutes / 60);
+                        timeText = hours + '小时前';
+                    }
+                }
+                
+                // 根据状态更新
+                if (status === 'synced') {
+                    indicator.className += ' bg-green-100 text-green-800 hover:bg-green-200';
+                    
+                    var syncedContent = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background-color:#10b981;"></span>';
+                    syncedContent += '数据已同步';
+                    
+                    if (timeText) {
+                        syncedContent += ' (' + timeText + ')';
+                    }
+                    
+                    indicator.innerHTML = syncedContent;
+                    indicator.title = '点击立即同步';
+                    
+                    // 添加成功动画
+                    indicator.style.transform = 'scale(1.1)';
+                    setTimeout(function() {
+                        indicator.style.transform = 'scale(1)';
+                    }, 200);
+                    
+                } else if (status === 'syncing') {
+                    indicator.className += ' bg-blue-100 text-blue-800';
+                    
+                    var syncingContent = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background-color:#3b82f6;animation:pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;"></span>';
+                    syncingContent += '正在同步...';
+                    
+                    indicator.innerHTML = syncingContent;
+                    indicator.title = '正在同步中...';
+                    indicator.onclick = null; // 同步中不可点击
+                    
+                } else if (status === 'error') {
+                    indicator.className += ' bg-red-100 text-red-800 hover:bg-red-200';
+                    
+                    var errorContent = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background-color:#ef4444;"></span>';
+                    errorContent += '同步失败';
+                    
+                    indicator.innerHTML = errorContent;
+                    indicator.title = '点击重试';
+                    
+                    // 添加错误提示动画
+                    indicator.style.animation = 'shake 0.5s ease-in-out';
+                    setTimeout(function() {
+                        indicator.style.animation = '';
+                    }, 500);
+                    
+                } else {
+                    indicator.className += ' bg-gray-100 text-gray-800 hover:bg-gray-200';
+                    
+                    var defaultContent = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background-color:#6b7280;"></span>';
+                    defaultContent += '未同步';
+                    
+                    indicator.innerHTML = defaultContent;
+                    indicator.title = '点击立即同步';
+                }
+                
+                // 添加CSS动画
+                if (!document.getElementById('sync-status-animation')) {
+                    var style = document.createElement('style');
+                    style.id = 'sync-status-animation';
+                    style.textContent = 
+                        '@keyframes pulse {\n' +
+                        '  0%, 100% { opacity: 1; }\n' +
+                        '  50% { opacity: 0.5; }\n' +
+                        '}\n' +
+                        '@keyframes shake {\n' +
+                        '  0%, 100% { transform: translateX(0); }\n' +
+                        '  10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }\n' +
+                        '  20%, 40%, 60%, 80% { transform: translateX(2px); }\n' +
+                        '}';
+                    document.head.appendChild(style);
+                }
+                
+            } catch (e) {
+                if (window.console && console.warn) {
+                    console.warn('更新同步状态指示器失败:', e);
+                }
+            }
+        }
+        
+        // 手动触发同步函数
+        function triggerManualSync() {
+            try {
+                // 检查是否正在同步中
+                var isCurrentlySyncing = false;
+                try {
+                    if (window.networkStorage && window.networkStorage.getStatus && typeof window.networkStorage.getStatus === 'function') {
+                        var storageStatus = window.networkStorage.getStatus();
+                        if (storageStatus && storageStatus.status === 'saving') {
+                            isCurrentlySyncing = true;
+                            showNotification('同步操作正在进行中，请稍候...', 'warning');
+                            return;
+                        }
+                    }
+                } catch (statusError) {}
+                
+                if (isCurrentlySyncing) return;
+                
+                // 检查网络连接
+                if (!navigator.onLine) {
+                    updateSyncStatusIndicator('error');
+                    showNotification('当前网络不可用，请检查网络连接后重试', 'sync-error');
+                    return;
+                }
+                
+                // 更新状态为同步中
+                updateSyncStatusIndicator('syncing');
+                showNotification('正在手动同步数据...', 'sync', 6000); // 同步通知持续时间更长
+                
+                if (window.networkStorage && typeof window.networkStorage.sync === 'function') {
+                    // 执行同步操作
+                    window.networkStorage.sync().then(function(result) {
+                        // 同步成功
+                        updateSyncStatusIndicator('synced');
+                        
+                        // 根据结果显示不同的消息
+                        var successMessage = '手动同步成功';
+                        if (result && result.message) {
+                            successMessage = result.message;
+                        }
+                        
+                        showNotification(successMessage, 'sync-success');
+                        
+                        // 重新加载数据
+                        loadFromLocalStorage();
+                        // 更新UI
+                        updateGroupDisplay();
+                        updateCompaniesDisplay();
+                        updateDrawHistoryDisplay();
+                        
+                    }).catch(function(error) {
+                        // 同步失败
+                        updateSyncStatusIndicator('error');
+                        
+                        // 分析错误类型，显示更具体的错误信息
+                        var errorMessage = '同步失败，请检查网络连接';
+                        if (error && error.message) {
+                            if (error.message.includes('timeout')) {
+                                errorMessage = '同步超时，请稍后重试';
+                            } else if (error.message.includes('401') || error.message.includes('unauthorized')) {
+                                errorMessage = '身份验证失败，请重新登录';
+                            } else if (error.message.includes('disabled')) {
+                                errorMessage = '网络存储功能已被禁用';
+                            } else {
+                                errorMessage = '同步失败: ' + error.message;
+                            }
+                        }
+                        
+                        showNotification(errorMessage, 'sync-error');
+                        console.error('手动同步失败:', error);
+                    });
+                } else if (window.networkStorage && typeof window.networkStorage.triggerSave === 'function') {
+                    // 兼容旧版本的同步方法
+                    window.networkStorage.triggerSave().then(function() {
+                        updateSyncStatusIndicator('synced');
+                        showNotification('手动保存成功', 'sync-success');
+                    }).catch(function(error) {
+                        updateSyncStatusIndicator('error');
+                        showNotification('保存失败，请检查网络连接', 'sync-error');
+                        console.error('手动保存失败:', error);
+                    });
+                } else {
+                    setTimeout(function() {
+                        updateSyncStatusIndicator('error');
+                        showNotification('网络存储服务未初始化', 'sync-error');
+                    }, 500);
+                }
+            } catch (e) {
+                updateSyncStatusIndicator('error');
+                showNotification('执行同步操作失败', 'error');
+                console.error('手动同步异常:', e);
+            }
+        }
+        
+        // 监听网络状态变化
+        function initNetworkStatusListener() {
+            try {
+                // 网络连接恢复
+                window.addEventListener('online', function() {
+                    // 延迟一下再检查，确保网络真正可用
+                    setTimeout(function() {
+                        if (window.networkStorage && window.networkStorage.isOnline !== undefined) {
+                            window.networkStorage.isOnline = true;
+                        }
+                        
+                        // 更新状态指示器
+                        updateSyncStatusIndicator('');
+                        
+                        // 显示网络恢复通知
+                        showNotification('网络连接已恢复', 'online');
+                        
+                        // 尝试自动同步
+                        if (window.networkStorage && typeof window.networkStorage.syncData === 'function') {
+                            window.networkStorage.syncData();
+                        }
+                    }, 500);
+                });
+                
+                // 网络连接断开
+                window.addEventListener('offline', function() {
+                    if (window.networkStorage && window.networkStorage.isOnline !== undefined) {
+                        window.networkStorage.isOnline = false;
+                    }
+                    
+                    // 更新状态指示器为错误
+                    updateSyncStatusIndicator('error');
+                    
+                    // 显示网络断开通知
+                    showNotification('网络连接已断开，将在重新连接后同步数据', 'offline', 5000);
+                });
+            } catch (e) {
+                console.error('初始化网络状态监听失败:', e);
+            }
+        }
+        
+        // 修改初始化函数，添加网络存储初始化
+        var originalInit = init;
+        init = function() {
+            // 初始化网络状态监听
+            initNetworkStatusListener();
+            
+            // 调用原始初始化函数
+            if (typeof originalInit === 'function') {
+                originalInit();
+            }
+            
+            // 初始化网络存储服务
+            initNetworkStorage();
+        };
+
+    </script>
+</body>
+</html>
